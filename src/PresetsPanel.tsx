@@ -8,54 +8,45 @@ import { PresetOverwriteDialog } from "./PresetOverwriteDialog";
 import { PresetRenameDialog } from "./PresetRenameDialog";
 import { PresetSaveDialog, type PresetSaveDialogProps } from "./PresetSaveDialog";
 import { PresetTooltip } from "./PresetTooltip";
-import { nextAvailableName, withoutProcessVersion } from "./preset-helpers";
+import { existingGroup, groupNames, nextAvailableName, withoutProcessVersion, type ParamBag } from "./preset-helpers";
 import { React, api } from "./rt";
-import type { DevelopParams, ParamBag, Preset, PresetImportOutcome } from "./safelight";
+import type { DevelopParams, NoticeHandle, NoticeOptions, Preset, PresetImportOutcome } from "./safelight";
 import { cls } from "./styles";
 
-/** The toolbar's three buttons share its width. */
-const TOOL = { flex: 1 } as const;
+/** The toolbar's buttons share its width from their labels' widths, each label
+ *  kept on one line; a dock too narrow for all three wraps the row. */
+const TOOL = { flex: "1 1 auto", whiteSpace: "nowrap" } as const;
 
 interface PendingSave {
   name: string;
   group: string;
   params: Partial<DevelopParams>;
   paramBag?: ParamBag;
+  /** Applied to the photo once the preset is kept: an import's look. */
+  applyOnSave?: boolean;
 }
 
-interface ImportNotice {
-  text: string;
-  /** Offer the Extensions store, where an importer for this file can be found. */
-  offerStore: boolean;
-}
+const browseImporters = { label: "Browse importers", run: () => api.extensions.openStore("preset") };
 
 function importNoticeFor(
   outcome: Exclude<PresetImportOutcome, { status: "imported" }>,
   fileName: string,
-): ImportNotice {
+): NoticeOptions {
   switch (outcome.status) {
     case "no-importer":
       return {
-        text: outcome.extension
+        message: outcome.extension
           ? `No installed extension can import ${outcome.extension} presets.`
           : `No installed extension can import “${fileName}”.`,
-        offerStore: true,
+        tone: "warning",
+        action: browseImporters,
       };
     case "no-settings":
-      return {
-        text: `Couldn't find any develop settings in “${fileName}”.`,
-        offerStore: false,
-      };
+      return { message: `Couldn't find any develop settings in “${fileName}”.`, tone: "warning" };
     case "failed":
-      return {
-        text: `Couldn't read “${fileName}”: ${outcome.reason}`,
-        offerStore: false,
-      };
+      return { message: `Couldn't read “${fileName}”: ${outcome.reason}`, tone: "error" };
     case "unreadable":
-      return {
-        text: `“${fileName}” isn't a Safelight preset this version can read.`,
-        offerStore: false,
-      };
+      return { message: `“${fileName}” isn't a Safelight preset this version can read.`, tone: "error" };
   }
 }
 
@@ -77,9 +68,9 @@ export function PresetsPanel() {
   const [renaming, setRenaming] = React.useState<Preset | null>(null);
   const [moving, setMoving] = React.useState<Preset | null>(null);
   const [menu, setMenu] = React.useState<{ preset: Preset; x: number; y: number } | null>(null);
-  const [collision, setCollision] = React.useState<{ existingId: string; pending: PendingSave } | null>(null);
+  const [collision, setCollision] = React.useState<{ existing: Preset; pending: PendingSave } | null>(null);
   const [collapsed, setCollapsed] = React.useState<Set<string>>(new Set());
-  const [importNotice, setImportNotice] = React.useState<ImportNotice | null>(null);
+  const importNotice = React.useRef<NoticeHandle | null>(null);
   const photoId = useDevelopStore((s) => s.photoId);
   const photoName = useCatalogStore((s) => s.photos.find((p) => p.id === photoId)?.filename);
   const applyPreset = useDevelopStore((s) => s.applyPreset);
@@ -113,17 +104,17 @@ export function PresetsPanel() {
     api.presets.exportFile(liveExportName, params, undefined, paramBag);
   };
 
-  const groups = React.useMemo(() => {
-    const names = new Set<string>();
-    for (const p of presets) if (p.group) names.add(p.group);
-    return [...names];
-  }, [presets]);
+  const groups = React.useMemo(() => groupNames(presets), [presets]);
+  const groupsBesides = (id: string) => groupNames(presets.filter((p) => p.id !== id));
 
   // Ungrouped first, then each named group (insertion order), each keeping the
   // presets' stored order.
   const sections = React.useMemo(() => {
     const ungrouped = presets.filter((p) => !p.group);
-    const named = groups.map((g) => ({ group: g, items: presets.filter((p) => p.group === g) }));
+    const named = groups.map((g) => ({
+      group: g,
+      items: presets.filter((p) => p.group?.toLowerCase() === g.toLowerCase()),
+    }));
     return { ungrouped, named };
   }, [presets, groups]);
 
@@ -145,23 +136,30 @@ export function PresetsPanel() {
     if (ok) deletePreset(preset.id);
   };
 
-  const commitSave = (pending: PendingSave) => {
+  const applyKept = (pending: PendingSave) => {
+    if (pending.applyOnSave) void applyPreset(effective(pending.params), pending.paramBag);
+  };
+
+  const commitSave = (typed: PendingSave) => {
+    const pending = { ...typed, group: existingGroup(groups, typed.group) };
     const existing = presets.find((p) => p.name.toLowerCase() === pending.name.toLowerCase());
     if (existing) {
-      setCollision({ existingId: existing.id, pending });
+      setCollision({ existing, pending });
       return;
     }
     addPreset(pending.name, pending.params, pending.group, pending.paramBag);
+    applyKept(pending);
   };
 
   const handleImport = async () => {
     const file = await api.presets.pickFile(api.presets.pickerAccept(importers));
     if (!file) return;
-    setImportNotice(null);
+    importNotice.current?.close();
+    importNotice.current = null;
 
     const outcome = await api.presets.importFile(file, importers);
     if (outcome.status !== "imported") {
-      setImportNotice(importNoticeFor(outcome, file.name));
+      importNotice.current = api.ui.notify(importNoticeFor(outcome, file.name));
       return;
     }
     // Route through commitSave so a name clash offers Overwrite / Save-as-new.
@@ -171,13 +169,8 @@ export function PresetsPanel() {
       group: preset.group ?? "",
       params: preset.params,
       paramBag: preset.paramBag,
+      applyOnSave: true,
     });
-    void applyPreset(effective(preset.params), preset.paramBag);
-  };
-
-  const browseImporters = () => {
-    setImportNotice(null);
-    api.extensions.openStore("preset");
   };
 
   const renderPreset = (preset: Preset) => (
@@ -239,30 +232,6 @@ export function PresetsPanel() {
         </Button>
       </div>
 
-      {/* Kept mounted so the live region announces the first notice too. */}
-      <div role="status" aria-live="polite">
-        {importNotice && (
-          <div className={cls.notice}>
-            <div className={cls.noticeBody}>
-              <p>{importNotice.text}</p>
-              {importNotice.offerStore && (
-                <button onClick={browseImporters} className={cls.noticeLink}>
-                  Browse importers
-                </button>
-              )}
-            </div>
-            <button
-              onClick={() => setImportNotice(null)}
-              title="Dismiss"
-              aria-label="Dismiss"
-              className={cls.dismiss}
-            >
-              ✕
-            </button>
-          </div>
-        )}
-      </div>
-
       {presets.length === 0 ? (
         <p className={cls.empty}>No saved presets</p>
       ) : (
@@ -319,7 +288,6 @@ export function PresetsPanel() {
           groups={groups}
           onSave={(result) => {
             setSaving(false);
-            // result already carries the selected extension-stage params.
             commitSave(result);
           }}
           onCancel={() => setSaving(false)}
@@ -331,12 +299,17 @@ export function PresetsPanel() {
           preset id (with the current live params). */}
       {updating && (
         <LivePresetSaveDialog
-          groups={groups}
+          groups={groupsBesides(updating.id)}
           initialName={updating.name}
           initialGroup={updating.group}
           saveLabel="Update preset"
           onSave={(result) => {
-            updatePreset(updating.id, result.params, result.group, result.paramBag);
+            updatePreset(
+              updating.id,
+              result.params,
+              existingGroup(groupsBesides(updating.id), result.group),
+              result.paramBag,
+            );
             // A rename in this dialogue is honoured only when it doesn't collide
             // with a different preset; renamePreset trims and ignores empties.
             const collides = presets.some(
@@ -368,9 +341,9 @@ export function PresetsPanel() {
       {moving && (
         <PresetMoveDialog
           initialGroup={moving.group}
-          groups={groups}
+          groups={groupsBesides(moving.id)}
           onMove={(group) => {
-            setPresetGroup(moving.id, group);
+            setPresetGroup(moving.id, existingGroup(groupsBesides(moving.id), group));
             setMoving(null);
           }}
           onCancel={() => setMoving(null)}
@@ -379,14 +352,15 @@ export function PresetsPanel() {
 
       {collision && (
         <PresetOverwriteDialog
-          name={collision.pending.name}
+          name={collision.existing.name}
           onOverwrite={() => {
             updatePreset(
-              collision.existingId,
+              collision.existing.id,
               collision.pending.params,
               collision.pending.group,
               collision.pending.paramBag,
             );
+            applyKept(collision.pending);
             setCollision(null);
           }}
           onSaveAsNew={() => {
@@ -396,6 +370,7 @@ export function PresetsPanel() {
               collision.pending.group,
               collision.pending.paramBag,
             );
+            applyKept(collision.pending);
             setCollision(null);
           }}
           onCancel={() => setCollision(null)}

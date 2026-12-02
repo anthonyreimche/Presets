@@ -3,8 +3,10 @@
 // the <body> UI-scale zoom renders in layout px. At scale ≠ 100% the two
 // spaces differ by uiScale, and the error grows with the anchor's absolute x —
 // so a right-docked info panel pushed the tooltip past the window's right edge
-// (Safelight issue #105). jsdom has no layout engine, so the anchor rect and
-// the tooltip's measured size are stubbed here.
+// (Safelight issue #105). The tooltip maps them through api.develop.framePoint,
+// which the fake divides by the rig's uiScale as core does. jsdom has no
+// layout engine, so the anchor rect and the tooltip's measured size are
+// stubbed here.
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

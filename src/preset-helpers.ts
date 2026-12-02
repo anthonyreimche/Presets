@@ -4,10 +4,12 @@
 // be preserved in derived versions.
 
 // Pure helpers this extension keeps its own copy of, as core has them in
-// presets-store.ts, catalog/types.ts, preset-summary.ts and ui/frame-point.ts.
+// presets-store.ts, catalog/types.ts and preset-summary.ts.
 
-import { api } from "./rt";
-import type { DevelopParams, ParamBag, Preset, PresetField } from "./safelight";
+import type { DevelopParams, Preset, PresetField, TextSuggestion } from "./safelight";
+
+/** Extension-stage params keyed by qualified name ("{stageId}.{key}"). */
+export type ParamBag = Record<string, unknown>;
 
 /** Return `base` if no preset uses it, else the first free "`base` N" suffix.
  *  Comparison is case-insensitive, matching the panel's collision check. */
@@ -28,16 +30,20 @@ export function withoutProcessVersion(p: Partial<DevelopParams>): Partial<Develo
   return out;
 }
 
+function copyKey<K extends keyof DevelopParams>(out: Partial<DevelopParams>, src: DevelopParams, k: K): void {
+  out[k] = structuredClone(src[k]);
+}
+
 /** The selected fields' DevelopParams keys, copied from `params`. */
 export function buildPartialParams(
   params: DevelopParams,
   fields: readonly PresetField[],
   selectedIds: ReadonlySet<string>,
 ): Partial<DevelopParams> {
-  const out: Record<string, unknown> = {};
+  const out: Partial<DevelopParams> = {};
   for (const f of fields) {
     if (!selectedIds.has(f.id)) continue;
-    for (const k of f.keys) out[k] = structuredClone(params[k]);
+    for (const k of f.keys) copyKey(out, params, k);
   }
   return out;
 }
@@ -61,9 +67,29 @@ export function buildPartialBag(
   return out;
 }
 
-/** The cumulative visual→layout zoom factor: <body> is the only zoomed
- *  ancestor, so this is exactly the Interface-scale setting. Divide client-px
- *  measurements by it before using them as CSS px on a <body> portal. */
-export function uiZoom(): number {
-  return api.stores.useSettings.getState().uiScale || 1;
+/** The group field's suggestions: every group while it is empty, then those
+ *  holding the typed text, dropping one it already names exactly. A group typed
+ *  in another case stays listed, showing the spelling the preset will join. */
+export function groupSuggestions(groups: readonly string[], typed: string): TextSuggestion[] {
+  const trimmed = typed.trim();
+  const q = trimmed.toLowerCase();
+  return groups.filter((g) => g !== trimmed && g.toLowerCase().includes(q)).map((value) => ({ value }));
+}
+
+/** Group names compare case-insensitively, as preset names do: a typed name
+ *  matching an existing group takes that group's spelling. */
+export function existingGroup(groups: readonly string[], typed: string): string {
+  const trimmed = typed.trim();
+  const q = trimmed.toLowerCase();
+  return groups.find((g) => g.toLowerCase() === q) ?? trimmed;
+}
+
+/** Distinct group names in preset order, case-insensitively, each under the
+ *  first spelling seen. */
+export function groupNames(presets: readonly Preset[]): string[] {
+  const names = new Map<string, string>();
+  for (const p of presets) {
+    if (p.group && !names.has(p.group.toLowerCase())) names.set(p.group.toLowerCase(), p.group);
+  }
+  return [...names.values()];
 }

@@ -2,54 +2,95 @@
 // and presets stores behave as core's do (previews and applied presets keep the
 // open photo's process version, preset edits keep id and position), the preset
 // services mirror core's preset-io and preset-summary closely enough for the
-// panel's outcomes, and every call the panel makes into the host is recorded.
+// panel's outcomes, the Dialog keeps core's Esc, Enter and backdrop contract,
+// and every call the panel makes into the host is recorded. Only the parts of
+// the API the extension uses are built, so the whole is cast to SafelightAPI.
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import type { ParamBag } from "../../src/preset-helpers";
 import type {
-  CatalogStoreState,
   ConfirmDialogOptions,
   ContextMenuProps,
   DevelopParams,
-  DevelopStoreState,
-  ParamBag,
+  DevelopState,
+  DialogProps,
+  NoticeOptions,
   PanelContribution,
   PanelProps,
   Preset,
   PresetDiff,
   PresetField,
   PresetImportOutcome,
-  PresetImporter,
-  PresetsStoreState,
+  PresetsState,
+  RegisteredPresetImporter,
   SafelightAPI,
-  SettingsState,
-  StoreApi,
   StylesheetContribution,
-  UiTokens,
+  TextInputProps,
+  UITokens,
 } from "../../src/safelight";
 
-export const TOKENS: UiTokens = {
+export const TOKENS: UITokens = {
+  surface0: "var(--color-surface-0)",
   surface1: "var(--color-surface-1)",
   surface2: "var(--color-surface-2)",
   surface3: "var(--color-surface-3)",
   surface4: "var(--color-surface-4)",
   border: "var(--color-border)",
+  borderSubtle: "var(--color-border-subtle)",
   textPrimary: "var(--color-text-primary)",
   textSecondary: "var(--color-text-secondary)",
   textMuted: "var(--color-text-muted)",
   accent: "var(--color-accent)",
+  accentHover: "var(--color-accent-hover)",
   sliderFill: "var(--color-slider-fill)",
+  rating: "var(--color-rating)",
   labelRed: "var(--color-label-red)",
+  labelYellow: "var(--color-label-yellow)",
+  labelGreen: "var(--color-label-green)",
+  labelBlue: "var(--color-label-blue)",
+  labelPurple: "var(--color-label-purple)",
   white: "var(--color-white)",
+  fontMono: "var(--font-mono)",
+  fontCode: "var(--font-code)",
+  text2xs: "var(--sl-text-2xs)",
+  textXs: "var(--sl-text-xs)",
+  textSm: "var(--sl-text-sm)",
+  headingCase: "var(--sl-heading-case)",
+  headingTracking: "var(--sl-heading-tracking)",
+  shadowMenu: "var(--shadow-menu)",
+  shadowOverlay: "var(--shadow-overlay)",
+  scrim: "var(--color-scrim)",
+  warning: "var(--color-warning)",
+  danger: "var(--color-danger)",
+  rowSelected: "var(--sl-row-selected)",
 };
+
+type Api = SafelightAPI;
+type Store<T> = UseBoundStore<StoreApi<T>>;
+
+/** The develop state the panel reads and writes. */
+export type DevelopSlice = Pick<
+  DevelopState,
+  "photoId" | "params" | "paramBag" | "previewParams" | "previewParamBag" | "applyPreset" | "setPreviewParams"
+>;
+
+interface CatalogSlice {
+  photos: { id: string; filename: string }[];
+}
+
+/** The Interface scale core's framePoint divides by. */
+interface ZoomSlice {
+  uiScale: number;
+}
 
 export const LEGACY_PROCESS_VERSION = 1;
 export const CURRENT_PROCESS_VERSION = 2;
 
 /** The core adjustments the fake knows, at their defaults. An edit without a
  *  process version reads as the legacy one, as core's normalizeParams does. */
-export const DEFAULT_PARAMS: DevelopParams = {
+export const DEFAULT_PARAMS: Partial<DevelopParams> = {
   exposure: 0,
   contrast: 0,
   clarity: 0,
@@ -58,7 +99,7 @@ export const DEFAULT_PARAMS: DevelopParams = {
 };
 
 export function normalizeParams(p: Partial<DevelopParams> | undefined): DevelopParams {
-  return { ...DEFAULT_PARAMS, ...p };
+  return { ...DEFAULT_PARAMS, ...p } as DevelopParams;
 }
 
 const SCALARS = ["exposure", "contrast", "clarity"] as const;
@@ -101,6 +142,11 @@ export interface ExportCall {
   paramBag?: ParamBag;
 }
 
+export interface RecordedNotice {
+  options: NoticeOptions;
+  closed: boolean;
+}
+
 export interface PendingConfirm {
   options: ConfirmDialogOptions;
   resolve(confirmed: boolean): void;
@@ -108,10 +154,11 @@ export interface PendingConfirm {
 
 export interface Rig {
   api: SafelightAPI;
-  develop: StoreApi<DevelopStoreState & { previewParamBag: ParamBag | null }>;
-  presets: StoreApi<PresetsStoreState>;
-  catalog: StoreApi<CatalogStoreState>;
-  settings: StoreApi<SettingsState>;
+  develop: Store<DevelopSlice>;
+  presets: Store<PresetsState>;
+  catalog: Store<CatalogSlice>;
+  /** Not on the API: the Interface scale the fake framePoint divides by. */
+  settings: Store<ZoomSlice>;
   panels: PanelContribution[];
   stylesheets: StylesheetContribution[];
   /** The props core's Panel was rendered with, latest last. */
@@ -123,10 +170,8 @@ export interface Rig {
   exports: ExportCall[];
   /** confirmDialog requests the panel made, waiting for the test to answer. */
   confirms: PendingConfirm[];
-  /** Handlers registered through ui.onEscape, newest last. */
-  escapeHandlers: (() => void)[];
-  /** Escape goes to the newest taker, as core does. */
-  pressEscape(): void;
+  /** Every ui.notify call, oldest first, with whether it was taken down. */
+  notices: RecordedNotice[];
   /** The `accept` string of every file picker the panel opened. */
   pickerAccepts: string[];
   /** Store categories the Extensions window was opened on. */
@@ -149,14 +194,14 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
   const previews: Rig["previews"] = [];
   const exports: ExportCall[] = [];
   const confirms: PendingConfirm[] = [];
-  const escapeHandlers: (() => void)[] = [];
+  const notices: RecordedNotice[] = [];
   const pickerAccepts: string[] = [];
   const storeOpened: (string | undefined)[] = [];
   const parsers = new Map<string, ImporterParse>();
   let nextFile: File | null = null;
   let nextId = 1;
 
-  const develop = create<DevelopStoreState & { previewParamBag: ParamBag | null }>()((set) => ({
+  const develop = create<DevelopSlice>()((set) => ({
     photoId: "photo-1",
     params: normalizeParams({ processVersion: CURRENT_PROCESS_VERSION }),
     paramBag: {},
@@ -182,23 +227,27 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
 
   const groupOf = (group?: string) => group?.trim() || undefined;
   const withBag = (bag?: ParamBag) => (bag && Object.keys(bag).length > 0 ? { paramBag: structuredClone(bag) } : {});
-  const presets = create<PresetsStoreState>()((set) => ({
+  const presets = create<PresetsState>()((set) => ({
     presets: [],
-    add: (name, params, group, paramBag) =>
+    add: (name, params, group, paramBag) => {
       set((s) => ({
         presets: [
           ...s.presets,
           { id: `preset-${nextId++}`, name, group: groupOf(group), params: structuredClone(params), ...withBag(paramBag) },
         ],
-      })),
-    update: (id, params, group, paramBag) =>
+      }));
+      return true;
+    },
+    update: (id, params, group, paramBag) => {
       set((s) => ({
         presets: s.presets.map((p): Preset =>
           p.id === id
             ? { id: p.id, name: p.name, group: groupOf(group), params: structuredClone(params), ...withBag(paramBag) }
             : p,
         ),
-      })),
+      }));
+      return true;
+    },
     rename: (id, name) =>
       set((s) =>
         name.trim() ? { presets: s.presets.map((p) => (p.id === id ? { ...p, name: name.trim() } : p)) } : {},
@@ -208,13 +257,16 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     remove: (id) => set((s) => ({ presets: s.presets.filter((p) => p.id !== id) })),
   }));
 
-  const catalog = create<CatalogStoreState>()(() => ({
+  const catalog = create<CatalogSlice>()(() => ({
     photos: [{ id: "photo-1", filename: "DSCF0042.RAF" }],
   }));
-  const settings = create<SettingsState>()(() => ({ uiScale: 1 }));
-  const importers = create<{ list: PresetImporter[] }>()(() => ({ list: [] }));
+  const settings = create<ZoomSlice>()(() => ({ uiScale: 1 }));
+  const importers = create<{ list: RegisteredPresetImporter[] }>()(() => ({ list: [] }));
 
-  async function importFile(file: File, list: readonly PresetImporter[]): Promise<PresetImportOutcome> {
+  async function importFile(
+    file: File,
+    list: readonly { id: string; extensions: string[] }[],
+  ): Promise<PresetImportOutcome> {
     const lower = file.name.toLowerCase();
     if (lower.endsWith(".json")) {
       try {
@@ -270,53 +322,215 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     );
   }
 
-  const api: SafelightAPI = {
+  /** Core's Dialog contract: named by its title or the caller's heading, focus
+   *  moved in on open and handed back on close, Esc closes, Enter runs onSubmit
+   *  unless a button has it, and a press on the backdrop closes unless
+   *  dismissOnBackdrop is false. Like core's, it notes the focus to hand back in
+   *  an effect, which runs before the caller's own effects. */
+  function FakeDialog({ title, labelledBy, onClose, onSubmit, width = 360, footer, dismissOnBackdrop = true, children }: DialogProps) {
+    const titleId = React.useId();
+    const boxRef = React.useRef<HTMLDivElement>(null);
+    React.useEffect(() => {
+      const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const box = boxRef.current;
+      if (box && !box.contains(document.activeElement)) box.focus();
+      return () => prev?.focus();
+    }, []);
+    return createPortal(
+      React.createElement(
+        "div",
+        {
+          "data-kit": "dialog-backdrop",
+          onClick: (e: React.MouseEvent) => {
+            if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
+          },
+        },
+        React.createElement(
+          "div",
+          {
+            ref: boxRef,
+            role: "dialog",
+            "aria-modal": "true",
+            tabIndex: -1,
+            "aria-labelledby": title === undefined ? labelledBy : titleId,
+            "data-kit": "dialog",
+            "data-width": String(width),
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "Enter" && onSubmit && !(e.target instanceof HTMLButtonElement)) onSubmit();
+            },
+          },
+          title === undefined ? null : React.createElement("div", { id: titleId }, title),
+          children,
+          footer === undefined ? null : React.createElement("div", { "data-kit": "dialog-footer" }, footer),
+        ),
+      ),
+      document.body,
+    );
+  }
+
+  /** Core's kit TextInput. Given `suggestions` it is a combobox whose list
+   *  shows while it has focus, with the top row highlighted: Enter takes that
+   *  row, and Esc shuts the list without reaching the dialogue around it. */
+  function FakeTextInput({ value, onChange, suggestions, onAccept, onKeyDown, onFocus, onBlur, ...rest }: TextInputProps) {
+    const listId = React.useId();
+    const [focused, setFocused] = React.useState(false);
+    const [shut, setShut] = React.useState(false);
+    const combo = suggestions !== undefined;
+    const list = suggestions ?? [];
+    const open = combo && focused && !shut && list.length > 0;
+    const accept = (v: string) => {
+      setShut(true);
+      (onAccept ?? onChange)(v);
+    };
+    return React.createElement(
+      React.Fragment,
+      null,
+      React.createElement("input", {
+        "data-kit": "text-input",
+        value,
+        ...rest,
+        ...(combo && { role: "combobox", "aria-expanded": open, "aria-controls": open ? listId : undefined }),
+        onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+          setShut(false);
+          onChange(e.target.value);
+        },
+        onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+          setFocused(true);
+          setShut(false);
+          onFocus?.(e);
+        },
+        onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+          setFocused(false);
+          onBlur?.(e);
+        },
+        onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+          if (open && e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            setShut(true);
+            return;
+          }
+          if (open && e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            accept(list[0].value);
+            return;
+          }
+          onKeyDown?.(e);
+        },
+      }),
+      open
+        ? React.createElement(
+            "div",
+            { role: "listbox", id: listId, "aria-label": rest["aria-label"] },
+            list.map((s, i) =>
+              React.createElement(
+                "div",
+                { key: `${i}:${s.value}`, role: "option", "aria-selected": i === 0, onClick: () => accept(s.value) },
+                s.label ?? s.value,
+              ),
+            ),
+          )
+        : null,
+    );
+  }
+
+  const ui: Pick<Api["ui"], "tokens" | "Button" | "TextInput" | "Checkbox" | "confirmDialog" | "notify"> = {
+    tokens: TOKENS,
+    // Core's kit Button, standing in with its look as data so a test can
+    // tell it from a hand-rolled one.
+    Button: ({ variant = "secondary", size = "md", active = false, full = false, ...rest }) =>
+      React.createElement("button", {
+        type: "button",
+        "data-kit": "button",
+        "data-variant": variant,
+        "data-size": size,
+        "data-active": String(active),
+        "data-full": String(full),
+        ...rest,
+      }),
+    TextInput: FakeTextInput,
+    // Core's kit Checkbox: the native box inside a label, its text after it.
+    Checkbox: ({ checked, onChange, label, ariaLabel, title, disabled }) =>
+      React.createElement(
+        "label",
+        { "data-kit": "checkbox", title },
+        React.createElement("input", {
+          type: "checkbox",
+          checked: checked === true,
+          disabled,
+          "aria-label": ariaLabel,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.checked),
+        }),
+        label == null ? null : React.createElement("span", null, label),
+      ),
+    confirmDialog: (options) => new Promise<boolean>((resolve) => void confirms.push({ options, resolve })),
+    notify(notice) {
+      const entry: RecordedNotice = { options: typeof notice === "string" ? { message: notice } : notice, closed: false };
+      notices.push(entry);
+      return {
+        update: (next) => void Object.assign(entry.options, next),
+        close: () => {
+          entry.closed = true;
+        },
+      };
+    },
+  };
+
+  const components: Pick<Api["components"], "Panel" | "ContextMenu" | "Dialog"> = {
+    Panel: FakePanel,
+    ContextMenu: FakeContextMenu,
+    Dialog: FakeDialog,
+  };
+
+  const developApi: Pick<Api["develop"], "normalizeParams" | "framePoint"> = {
+    normalizeParams,
+    framePoint(el, clientX, clientY) {
+      const r = el.getBoundingClientRect();
+      const z = settings.getState().uiScale || 1;
+      return { x: (clientX - r.left) / z, y: (clientY - r.top) / z };
+    },
+  };
+
+  const presetsApi: Pick<
+    Api["presets"],
+    "useImporters" | "describeBag" | "summarize" | "fields" | "exportFile" | "importFile" | "pickFile" | "pickerAccept"
+  > = {
+    useImporters: () => importers((s) => s.list),
+    describeBag,
+    summarize,
+    fields,
+    exportFile: (name, params, group, paramBag) => void exports.push({ name, params, group, paramBag }),
+    importFile,
+    pickFile: async (accept) => {
+      pickerAccepts.push(accept);
+      const file = nextFile;
+      nextFile = null;
+      return file;
+    },
+    pickerAccept: (list) =>
+      [...new Set([".json", ...FOREIGN_PRESET_EXTENSIONS, ...list.flatMap((i) => i.extensions)])].join(","),
+  };
+
+  const extensions: Pick<Api["extensions"], "openStore"> = {
+    openStore: (category) => void storeOpened.push(category),
+  };
+
+  const api = {
     version: 1,
     extensionId: "safelight.presets",
     react: React,
-    registerPanel: (c) => void panels.push(c),
-    registerStylesheet: (c) => void stylesheets.push(c),
-    ui: {
-      tokens: TOKENS,
-      // Core's kit Button, standing in with its look as data so a test can
-      // tell it from a hand-rolled one.
-      Button: ({ variant = "secondary", size = "md", active = false, full = false, ...rest }) =>
-        React.createElement("button", {
-          type: "button",
-          "data-kit": "button",
-          "data-variant": variant,
-          "data-size": size,
-          "data-active": String(active),
-          "data-full": String(full),
-          ...rest,
-        }),
-      confirmDialog: (options) => new Promise<boolean>((resolve) => void confirms.push({ options, resolve })),
-      onEscape(handler) {
-        escapeHandlers.push(handler);
-        return () => void escapeHandlers.splice(escapeHandlers.indexOf(handler), 1);
-      },
-    },
-    components: { Panel: FakePanel, ContextMenu: FakeContextMenu },
+    registerPanel: (c: PanelContribution) => void panels.push(c),
+    registerStylesheet: (c: StylesheetContribution) => void stylesheets.push(c),
+    ui,
+    components,
     reactDom: { createPortal },
-    stores: { useDevelopStore: develop, useCatalogStore: catalog, useSettings: settings, usePresetsStore: presets },
-    develop: { normalizeParams },
-    presets: {
-      useImporters: () => importers((s) => s.list),
-      describeBag,
-      summarize,
-      fields,
-      exportFile: (name, params, group, paramBag) => void exports.push({ name, params, group, paramBag }),
-      importFile,
-      pickFile: async (accept) => {
-        pickerAccepts.push(accept);
-        const file = nextFile;
-        nextFile = null;
-        return file;
-      },
-      pickerAccept: (list) => [...new Set([".json", ...FOREIGN_PRESET_EXTENSIONS, ...list.flatMap((i) => i.extensions)])].join(","),
-    },
-    extensions: { openStore: (category) => void storeOpened.push(category) },
-  };
+    stores: { useDevelopStore: develop, useCatalogStore: catalog, usePresetsStore: presets },
+    develop: developApi,
+    presets: presetsApi,
+    extensions,
+  } as unknown as SafelightAPI;
 
   return {
     api,
@@ -331,8 +545,7 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     previews,
     exports,
     confirms,
-    escapeHandlers,
-    pressEscape: () => escapeHandlers.at(-1)?.(),
+    notices,
     pickerAccepts,
     storeOpened,
     choose: (file) => {
@@ -341,7 +554,7 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     installImporter: (id, extensions, parse) => {
       parsers.set(id, parse);
       importers.setState((s) => ({
-        list: [...s.list, { id, label: id, extensions, extensionId: "test.importer" }],
+        list: [...s.list, { id, label: id, extensions, parse, extensionId: "test.importer" }],
       }));
     },
   };

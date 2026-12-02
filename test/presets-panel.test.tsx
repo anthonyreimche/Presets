@@ -9,7 +9,13 @@ import { PresetsPanel } from "../src/PresetsPanel";
 import { React, initRuntime } from "../src/rt";
 import type { Preset } from "../src/safelight";
 import { cls } from "../src/styles";
-import { CURRENT_PROCESS_VERSION, LEGACY_PROCESS_VERSION, fakeApi, normalizeParams, type Rig } from "./support/fake-api";
+import {
+  CURRENT_PROCESS_VERSION,
+  LEGACY_PROCESS_VERSION,
+  fakeApi,
+  normalizeParams,
+  type Rig,
+} from "./support/fake-api";
 
 afterEach(cleanup);
 
@@ -66,6 +72,16 @@ describe("PresetsPanel", () => {
     ]);
   });
 
+  it("keeps each toolbar label on one line, sizing the buttons to their labels", () => {
+    mount();
+    const toolbar = [...document.querySelectorAll<HTMLButtonElement>(`.${cls.toolbar} button`)];
+    expect(toolbar.map((b) => [b.style.whiteSpace, b.style.flex])).toEqual([
+      ["nowrap", "1 1 auto"],
+      ["nowrap", "1 1 auto"],
+      ["nowrap", "1 1 auto"],
+    ]);
+  });
+
   it("shows the toolbar and an empty-state line with no presets", () => {
     mount();
     expect([...document.querySelectorAll(`.${cls.toolbar} button`)].map((b) => b.textContent)).toEqual([
@@ -78,14 +94,23 @@ describe("PresetsPanel", () => {
 });
 
 describe("PresetsPanel import feedback", () => {
-  it("explains a file type no extension imports and opens the store on Presets", async () => {
+  it("explains a file type no extension imports in a notice whose button opens the store on Presets", async () => {
     const rig = mount();
     await importFile(rig, xmp());
 
-    await screen.findByText(NO_XMP_IMPORTER);
-    fireEvent.click(button("Browse importers"));
+    await waitFor(() => expect(rig.notices).toHaveLength(1));
+    const { options } = rig.notices[0];
+    expect(options).toMatchObject({ message: NO_XMP_IMPORTER, tone: "warning", action: { label: "Browse importers" } });
+    options.action?.run();
     expect(rig.storeOpened).toEqual(["preset"]);
+  });
+
+  it("shows import feedback in core's notices, not in the panel", async () => {
+    const rig = mount();
+    await importFile(rig, xmp());
+    await waitFor(() => expect(rig.notices).toHaveLength(1));
     expect(screen.queryByText(NO_XMP_IMPORTER)).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("opens the picker on Safelight's own presets and every importer's file types", async () => {
@@ -100,7 +125,7 @@ describe("PresetsPanel import feedback", () => {
     rig.choose(null);
     fireEvent.click(button("Import"));
     await waitFor(() => expect(rig.pickerAccepts).toHaveLength(1));
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(rig.notices).toEqual([]);
     expect(rig.presets.getState().presets).toEqual([]);
   });
 
@@ -109,8 +134,11 @@ describe("PresetsPanel import feedback", () => {
     act(() => rig.installImporter("test.lightroom.xmp", [".xmp"], async () => null));
     await importFile(rig, xmp());
 
-    await screen.findByText("Couldn't find any develop settings in “Warm Matte.xmp”.");
-    expect(screen.queryByRole("button", { name: "Browse importers" })).toBeNull();
+    await waitFor(() =>
+      expect(rig.notices.map((n) => n.options)).toEqual([
+        { message: "Couldn't find any develop settings in “Warm Matte.xmp”.", tone: "warning" },
+      ]),
+    );
     expect(rig.presets.getState().presets).toEqual([]);
   });
 
@@ -123,8 +151,11 @@ describe("PresetsPanel import feedback", () => {
     );
     await importFile(rig, xmp());
 
-    await screen.findByText("Couldn't read “Warm Matte.xmp”: unexpected end of file");
-    expect(screen.queryByRole("button", { name: "Browse importers" })).toBeNull();
+    await waitFor(() =>
+      expect(rig.notices.map((n) => n.options)).toEqual([
+        { message: "Couldn't read “Warm Matte.xmp”: unexpected end of file", tone: "error" },
+      ]),
+    );
     expect(rig.presets.getState().presets).toEqual([]);
   });
 
@@ -132,20 +163,29 @@ describe("PresetsPanel import feedback", () => {
     const rig = mount();
     await importFile(rig, new File(["{}"], "look.json", { type: "application/json" }));
 
-    await screen.findByText("“look.json” isn't a Safelight preset this version can read.");
+    await waitFor(() =>
+      expect(rig.notices.map((n) => n.options)).toEqual([
+        { message: "“look.json” isn't a Safelight preset this version can read.", tone: "error" },
+      ]),
+    );
   });
 
-  it("clears the message once an import succeeds, saving and applying the preset", async () => {
+  it("takes the notice down once an import succeeds, saving and applying the preset", async () => {
     const rig = mount();
     await importFile(rig, xmp());
-    await screen.findByText(NO_XMP_IMPORTER);
+    await waitFor(() => expect(rig.notices).toHaveLength(1));
 
-    act(() => rig.installImporter("test.lightroom.xmp", [".xmp"], async () => ({ name: "Warm Matte", params: { exposure: 0.35 } })));
+    act(() =>
+      rig.installImporter("test.lightroom.xmp", [".xmp"], async () => ({
+        name: "Warm Matte",
+        params: { exposure: 0.35 },
+      })),
+    );
     rig.pickerAccepts.length = 0;
     await importFile(rig, xmp());
 
     await screen.findByRole("button", { name: "Warm Matte" });
-    expect(screen.queryByText(NO_XMP_IMPORTER)).toBeNull();
+    expect(rig.notices.map((n) => n.closed)).toEqual([true]);
     expect(rig.presets.getState().presets.map((p) => [p.name, p.params])).toEqual([["Warm Matte", { exposure: 0.35 }]]);
     expect(rig.develop.getState().params.exposure).toBe(0.35);
   });
@@ -158,17 +198,48 @@ describe("PresetsPanel import feedback", () => {
     );
     await importFile(rig, file);
 
-    await screen.findByText(/A preset named .warm matte. already exists\./);
+    await screen.findByText("A preset named “Warm Matte” already exists.");
     fireEvent.click(button("Save as new"));
     expect(rig.presets.getState().presets.map((p) => p.name)).toEqual(["Warm Matte", "warm matte 2"]);
   });
 
-  it("dismisses the message", async () => {
+  it("applies an imported preset whose name is taken only once it is kept, leaving the photo as it was on Cancel", async () => {
+    const clash = () =>
+      new File(
+        [JSON.stringify({ format: "safelight-preset", name: "Warm Matte", params: { contrast: 25 } })],
+        "warm.safelight.json",
+      );
+    const rig = mount([preset("p1", "Warm Matte")]);
+    await importFile(rig, clash());
+    await screen.findByRole("dialog", { name: "Overwrite preset" });
+    expect(rig.applied).toEqual([]);
+    fireEvent.click(button("Cancel"));
+    expect(rig.applied).toEqual([]);
+    expect(rig.develop.getState().params.contrast).toBe(0);
+
+    rig.pickerAccepts.length = 0;
+    await importFile(rig, clash());
+    await screen.findByRole("dialog", { name: "Overwrite preset" });
+    fireEvent.click(button("Overwrite"));
+    expect(rig.develop.getState().params.contrast).toBe(25);
+
+    act(() => rig.develop.setState({ params: normalizeParams({ processVersion: CURRENT_PROCESS_VERSION }) }));
+    rig.pickerAccepts.length = 0;
+    await importFile(rig, clash());
+    await screen.findByRole("dialog", { name: "Overwrite preset" });
+    fireEvent.click(button("Save as new"));
+    expect(rig.develop.getState().params.contrast).toBe(25);
+    expect(rig.applied).toHaveLength(2);
+  });
+
+  it("replaces an earlier import's notice with the next one's", async () => {
     const rig = mount();
     await importFile(rig, xmp());
-
-    fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(NO_XMP_IMPORTER)).toBeNull();
+    await waitFor(() => expect(rig.notices).toHaveLength(1));
+    rig.pickerAccepts.length = 0;
+    await importFile(rig, new File(["{}"], "look.json", { type: "application/json" }));
+    await waitFor(() => expect(rig.notices).toHaveLength(2));
+    expect(rig.notices.map((n) => n.closed)).toEqual([true, false]);
   });
 });
 
@@ -183,7 +254,9 @@ describe("PresetsPanel process versions", () => {
     ({ open, carried }) => {
       const rig = fakeApi();
       rig.develop.setState({ params: normalizeParams({ processVersion: open }) });
-      rig.presets.setState({ presets: [preset("p1", "Warm Matte", { params: { exposure: 0.5, processVersion: carried } })] });
+      rig.presets.setState({
+        presets: [preset("p1", "Warm Matte", { params: { exposure: 0.5, processVersion: carried } })],
+      });
       initRuntime(rig.api);
       render(<PresetsPanel />);
       const row = button("Warm Matte");
@@ -203,7 +276,9 @@ describe("PresetsPanel process versions", () => {
 describe("PresetsPanel hover and apply", () => {
   it("merges a preset over the live edit, keeping adjustments it doesn't carry", () => {
     const rig = mount([preset("p1", "Bright")]);
-    act(() => rig.develop.setState({ params: normalizeParams({ processVersion: 2, contrast: 15 }), paramBag: { "a.b.c": 1 } }));
+    act(() =>
+      rig.develop.setState({ params: normalizeParams({ processVersion: 2, contrast: 15 }), paramBag: { "a.b.c": 1 } }),
+    );
     fireEvent.click(button("Bright"));
     expect(rig.applied).toEqual([
       { params: normalizeParams({ processVersion: 2, contrast: 15, exposure: 0.5 }), paramBag: undefined },
@@ -259,6 +334,17 @@ describe("PresetsPanel saving", () => {
     act(() => rig.develop.setState({ params: normalizeParams({ processVersion: 2, exposure: 1.2 }) }));
   }
 
+  it("focuses the name field on open and hands focus back to Save preset… on close, as core's Dialog does", () => {
+    const rig = mount();
+    editLive(rig);
+    const trigger = button("Save preset…");
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Preset name" }));
+    fireEvent.click(button("Cancel"));
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("draws every dialogue's actions with the kit's Buttons: primary to go ahead, secondary otherwise", () => {
     const rig = mount([preset("a", "Warm")]);
     const look = (name: string) => [button(name).dataset.kit, button(name).dataset.variant];
@@ -305,6 +391,7 @@ describe("PresetsPanel saving", () => {
     const rig = mount([preset("p1", "Bright", { group: "Old" }), preset("p2", "Other")]);
     editLive(rig);
     saveAs("BRIGHT");
+    screen.getByText("A preset named “Bright” already exists.");
     fireEvent.click(button("Overwrite"));
     expect(rig.presets.getState().presets).toEqual([
       { id: "p1", name: "Bright", group: undefined, params: { exposure: 1.2 } },
@@ -324,13 +411,20 @@ describe("PresetsPanel saving", () => {
     expect(rig.presets.getState().presets.map((p) => p.name)).toEqual(["Bright", "Bright 2", "Bright 3"]);
   });
 
-  it("closes the clash dialogue on Escape", () => {
+  it("asks about a clash in core's Dialog, closing on Escape", () => {
     const rig = mount([preset("p1", "Bright")]);
     editLive(rig);
     saveAs("Bright");
-    act(() => rig.pressEscape());
-    expect(screen.queryByRole("button", { name: "Overwrite" })).toBeNull();
-    expect(rig.escapeHandlers).toEqual([]);
+    const dialog = screen.getByRole("dialog", { name: "Overwrite preset" });
+    const footer = dialog.querySelector("[data-kit='dialog-footer']");
+    expect([...(footer?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "Overwrite",
+      "Save as new",
+      "Cancel",
+    ]);
+    fireEvent.keyDown(button("Overwrite"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(rig.presets.getState().presets).toHaveLength(1);
   });
 });
 
@@ -375,14 +469,74 @@ describe("PresetsPanel row menu", () => {
     expect(rig.presets.getState().presets.map((p) => p.name)).toEqual(["Sunny", "Moody"]);
   });
 
+  it("draws the Rename and Move fields with the kit's TextInput, their text selected on open", () => {
+    mount([preset("p1", "Bright", { group: "Day" })]);
+    openMenu("Bright");
+    fireEvent.click(menuItem("Rename…"));
+    const name = screen.getByRole<HTMLInputElement>("textbox", { name: "Preset name" });
+    expect(name.dataset.kit).toBe("text-input");
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, "Bright".length]);
+    fireEvent.click(button("Cancel"));
+
+    openMenu("Bright");
+    fireEvent.click(menuItem("Move to group…"));
+    const group = screen.getByRole<HTMLInputElement>("combobox", { name: "Preset group" });
+    expect(group.dataset.kit).toBe("text-input");
+    expect(document.activeElement).toBe(group);
+    expect([group.selectionStart, group.selectionEnd]).toEqual([0, "Day".length]);
+  });
+
+  it("opens Rename and Move in core's titled Dialog, closing on Escape", () => {
+    mount([preset("p1", "Bright")]);
+    openMenu("Bright");
+    fireEvent.click(menuItem("Rename…"));
+    screen.getByRole("dialog", { name: "Rename preset" });
+    fireEvent.keyDown(button("Rename"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    openMenu("Bright");
+    fireEvent.click(menuItem("Move to group…"));
+    screen.getByRole("dialog", { name: "Move to group" });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Preset group" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shuts the group suggestions on the first Escape and closes Move to group on the next", () => {
+    mount([preset("p1", "Bright"), preset("p2", "Moody", { group: "Basics" })]);
+    openMenu("Bright");
+    fireEvent.click(menuItem("Move to group…"));
+    const group = screen.getByRole("combobox", { name: "Preset group" });
+    fireEvent.focus(group);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Basics"]);
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    screen.getByRole("dialog", { name: "Move to group" });
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves on Enter from the group field", () => {
+    const rig = mount([preset("p1", "Bright")]);
+    openMenu("Bright");
+    fireEvent.click(menuItem("Move to group…"));
+    const group = screen.getByRole("combobox", { name: "Preset group" });
+    fireEvent.change(group, { target: { value: "Day" } });
+    fireEvent.keyDown(group, { key: "Enter" });
+    expect(rig.presets.getState().presets.map((p) => p.group)).toEqual(["Day"]);
+  });
+
   it("moves a preset to a group, offering the existing ones", () => {
     const rig = mount([preset("p1", "Bright"), preset("p2", "Moody", { group: "Night" })]);
     openMenu("Bright");
     fireEvent.click(menuItem("Move to group…"));
-    expect([...document.querySelectorAll("#preset-move-groups option")].map((o) => o.getAttribute("value"))).toEqual([
-      "Night",
-    ]);
-    fireEvent.change(screen.getByRole("combobox", { name: "Preset group" }), { target: { value: " Night " } });
+    const group = screen.getByRole("combobox", { name: "Preset group" });
+    fireEvent.focus(group);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Night"]);
+    fireEvent.change(group, { target: { value: "ni" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Night"]);
+    fireEvent.change(group, { target: { value: " Night " } });
+    expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.click(button("Move"));
     expect(rig.presets.getState().presets.map((p) => p.group)).toEqual(["Night", "Night"]);
   });
@@ -396,7 +550,12 @@ describe("PresetsPanel row menu", () => {
     expect(box.value).toBe("Bright");
     fireEvent.change(box, { target: { value: "Moody" } });
     fireEvent.click(button("Update preset"));
-    expect(rig.presets.getState().presets[0]).toEqual({ id: "p1", name: "Bright", group: "Day", params: { contrast: 30 } });
+    expect(rig.presets.getState().presets[0]).toEqual({
+      id: "p1",
+      name: "Bright",
+      group: "Day",
+      params: { contrast: 30 },
+    });
 
     openMenu("Bright");
     fireEvent.click(menuItem("Update with current settings"));
@@ -452,6 +611,41 @@ describe("PresetsPanel groups", () => {
     expect(listed()).toEqual(["B", "▾Night2", "A", "D", "▾Day1", "C"]);
   });
 
+  it("matches a typed group to an existing one regardless of case, keeping the existing spelling", () => {
+    const rig = mount([preset("p1", "Bright"), preset("p2", "Warm", { group: "Looks" })]);
+    openMenu("Bright");
+    fireEvent.click(menuItem("Move to group…"));
+    const group = screen.getByRole("combobox", { name: "Preset group" });
+    fireEvent.change(group, { target: { value: "looks" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Looks"]);
+    fireEvent.click(button("Move"));
+    expect(rig.presets.getState().presets.map((p) => p.group)).toEqual(["Looks", "Looks"]);
+  });
+
+  it("saves and updates into an existing group typed in another case", () => {
+    const rig = mount([preset("p1", "Warm", { group: "Looks" })]);
+    act(() => rig.develop.setState({ params: normalizeParams({ processVersion: 2, exposure: 1.2 }) }));
+    fireEvent.click(button("Save preset…"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Preset name" }), { target: { value: "Bright" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Preset group (optional)" }), { target: { value: "LOOKS" } });
+    fireEvent.click(button("Save preset"));
+    expect(rig.presets.getState().presets.map((p) => p.group)).toEqual(["Looks", "Looks"]);
+
+    openMenu("Warm");
+    fireEvent.click(menuItem("Update with current settings"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Preset group (optional)" }), {
+      target: { value: "looks " },
+    });
+    fireEvent.click(button("Update preset"));
+    expect(rig.presets.getState().presets.map((p) => p.group)).toEqual(["Looks", "Looks"]);
+  });
+
+  it("shows stored groups that differ only in case as one group, under the first spelling", () => {
+    mount([preset("p1", "A", { group: "Looks" }), preset("p2", "B", { group: "LOOKS" })]);
+    const listed = () => [...document.querySelectorAll(`.${cls.apply}, .${cls.groupHeader}`)].map((e) => e.textContent);
+    expect(listed()).toEqual(["▾Looks2", "A", "B"]);
+  });
+
   it("follows preset changes made elsewhere", () => {
     const rig = mount();
     act(() => rig.presets.getState().add("Fresh", { clarity: 10 }));
@@ -462,10 +656,17 @@ describe("PresetsPanel groups", () => {
 describe("PresetsPanel export", () => {
   it("exports the live edit named after the open photo, without its file extension", () => {
     const rig = mount();
-    act(() => rig.develop.setState({ params: normalizeParams({ processVersion: 2, exposure: 1 }), paramBag: { "a.b.c": 2 } }));
+    act(() =>
+      rig.develop.setState({ params: normalizeParams({ processVersion: 2, exposure: 1 }), paramBag: { "a.b.c": 2 } }),
+    );
     fireEvent.click(button("Export"));
     expect(rig.exports).toEqual([
-      { name: "DSCF0042", params: normalizeParams({ processVersion: 2, exposure: 1 }), group: undefined, paramBag: { "a.b.c": 2 } },
+      {
+        name: "DSCF0042",
+        params: normalizeParams({ processVersion: 2, exposure: 1 }),
+        group: undefined,
+        paramBag: { "a.b.c": 2 },
+      },
     ]);
   });
 

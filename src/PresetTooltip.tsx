@@ -3,7 +3,6 @@
 // attribution-preservation term (GPL v3 §7b) — see LICENSE. This notice must
 // be preserved in derived versions.
 
-import { uiZoom } from "./preset-helpers";
 import { React, api } from "./rt";
 import type { PresetDiff } from "./safelight";
 import { cls } from "./styles";
@@ -31,23 +30,21 @@ export function PresetTooltip({ name, diffs, anchor }: Props) {
 
     const place = () => {
       // The anchor rect and window extents are visual px under the <body>
-      // UI-scale zoom, while the fixed portal's CSS left/top are layout px —
-      // divide all of them into layout px before comparing.
-      // offsetWidth/offsetHeight already measure in layout px.
-      const z = uiZoom();
+      // UI-scale zoom, while the fixed portal's CSS left/top are layout px:
+      // framePoint maps them into layout px against <body>, which sits at the
+      // origin. offsetWidth/offsetHeight already measure in layout px.
       const a = anchor.getBoundingClientRect();
-      const vw = window.innerWidth / z;
-      const vh = window.innerHeight / z;
+      const lt = api.develop.framePoint(document.body, a.left, a.top);
+      const rt = api.develop.framePoint(document.body, a.right, a.top);
+      const view = api.develop.framePoint(document.body, window.innerWidth, window.innerHeight);
       const w = el.offsetWidth;
       const h = el.offsetHeight;
 
       // Prefer the right side; flip left if it would overflow the viewport,
       // never leaving the left edge (a row wide enough to fit neither side).
-      const fitsRight = a.right / z + GAP + w + MARGIN <= vw;
-      const left = Math.max(MARGIN, fitsRight ? a.right / z + GAP : a.left / z - GAP - w);
-
-      // Align to the row's top, clamped within the viewport.
-      const top = Math.max(MARGIN, Math.min(a.top / z, vh - h - MARGIN));
+      const fitsRight = rt.x + GAP + w + MARGIN <= view.x;
+      const left = Math.max(MARGIN, fitsRight ? rt.x + GAP : lt.x - GAP - w);
+      const top = Math.max(MARGIN, Math.min(lt.y, view.y - h - MARGIN));
       setPos({ top, left });
     };
 

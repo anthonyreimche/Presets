@@ -3,9 +3,10 @@
 // attribution-preservation term (GPL v3 §7b) — see LICENSE. This notice must
 // be preserved in derived versions.
 
-import { buildPartialBag, buildPartialParams } from "./preset-helpers";
+import { buildPartialBag, buildPartialParams, groupSuggestions, type ParamBag } from "./preset-helpers";
+import { useOpeningFocus } from "./opening-focus";
 import { React, api } from "./rt";
-import type { DevelopParams, ParamBag } from "./safelight";
+import type { DevelopParams } from "./safelight";
 import { cls } from "./styles";
 
 export interface PresetSaveResult {
@@ -34,8 +35,7 @@ export interface PresetSaveDialogProps {
 /** Save Preset dialogue: name + group + a checklist of which adjustments to keep,
  *  so a preset can carry as little as a single slider. Changed global
  *  adjustments are pre-checked; per-image edits (crop, retouch, spatial
- *  extension tools) are offered only under "Show all". Modelled on the app's
- *  modal pattern. */
+ *  extension tools) are offered only under "Show all". */
 export function PresetSaveDialog({
   params,
   paramBag,
@@ -46,7 +46,11 @@ export function PresetSaveDialog({
   onSave,
   onCancel,
 }: PresetSaveDialogProps) {
-  const { Button } = api.ui;
+  const { Button, Checkbox, TextInput } = api.ui;
+  const { Dialog } = api.components;
+  const headingId = React.useId();
+  const nameId = React.useId();
+  useOpeningFocus(nameId);
   const fields = React.useMemo(() => api.presets.fields(params, paramBag), [params, paramBag]);
   const [name, setName] = React.useState(initialName ?? "");
   const [group, setGroup] = React.useState(initialGroup ?? "");
@@ -54,11 +58,7 @@ export function PresetSaveDialog({
   const [selected, setSelected] = React.useState<Set<string>>(
     () => new Set(fields.filter((f) => f.scope !== "per-image" && f.changed).map((f) => f.id)),
   );
-  const nameRef = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => nameRef.current?.focus(), []);
 
-  // By default only changed global adjustments show; per-image edits appear
-  // (unchecked) under "Show all".
   const visible = showAll ? fields : fields.filter((f) => f.scope !== "per-image" && f.changed);
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -80,75 +80,57 @@ export function PresetSaveDialog({
   };
 
   return (
-    <div
-      className={cls.backdrop}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
-      <div className={`${cls.card} ${cls.cardSave}`}>
-        <div className={`${cls.fields} ${cls.fieldsDivided}`}>
-          <input
-            ref={nameRef}
-            type="text"
-            value={name}
-            placeholder="Preset name"
-            aria-label="Preset name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            className={cls.input}
-          />
-          <input
-            type="text"
-            value={group}
-            placeholder="Group (optional)"
-            aria-label="Preset group (optional)"
-            list="preset-groups"
-            onChange={(e) => setGroup(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            className={cls.input}
-          />
-          <datalist id="preset-groups">
-            {groups.map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
-        </div>
-
-        <div className={cls.include}>
-          <span>Include</span>
-          <label className={cls.showAll}>
-            <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-            Show all
-          </label>
-        </div>
-
-        <div className={cls.fieldList}>
-          {visible.length === 0 ? (
-            <div className={cls.fieldEmpty}>
-              No adjustments on this photo. Enable “Show all” to save defaults.
-            </div>
-          ) : (
-            visible.map((f) => (
-              <label key={f.id} className={cls.field}>
-                <input type="checkbox" checked={selected.has(f.id)} onChange={() => toggle(f.id)} />
-                <span className={cls.fieldLabel}>{f.label}</span>
-                {f.extension && f.scope === "per-image" && <span className={cls.fieldTag}>per-image</span>}
-                {f.value && <span className={cls.fieldValue}>{f.value}</span>}
-              </label>
-            ))
-          )}
-        </div>
-
-        <div className={`${cls.actions} ${cls.actionsBar}`}>
+    <Dialog
+      labelledBy={headingId}
+      onClose={onCancel}
+      onSubmit={submit}
+      footer={
+        <>
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!canSave} onClick={submit}>
             {saveLabel}
           </Button>
+        </>
+      }
+    >
+      <div className={`${cls.fields} ${cls.fieldsDivided}`}>
+        <div id={headingId} className={cls.dialogHeading}>
+          {saveLabel}
         </div>
+        <TextInput id={nameId} value={name} placeholder="Preset name" aria-label="Preset name" onChange={setName} />
+        <TextInput
+          value={group}
+          placeholder="Group (optional)"
+          aria-label="Preset group (optional)"
+          suggestions={groupSuggestions(groups, group)}
+          onChange={setGroup}
+        />
       </div>
-    </div>
+
+      <div className={cls.include}>
+        <span>Include</span>
+        <span className={cls.showAll}>
+          <Checkbox checked={showAll} onChange={setShowAll} label="Show all" />
+        </span>
+      </div>
+
+      <div className={cls.fieldList}>
+        {visible.length === 0 ? (
+          <div className={cls.fieldEmpty}>No adjustments on this photo. Enable “Show all” to save defaults.</div>
+        ) : (
+          visible.map((f) => (
+            <div key={f.id} className={cls.field}>
+              <span className={cls.fieldLabel}>
+                <Checkbox checked={selected.has(f.id)} onChange={() => toggle(f.id)} label={f.label} />
+              </span>
+              {f.extension && f.scope === "per-image" && <span className={cls.fieldTag}>per-image</span>}
+              {f.value && <span className={cls.fieldValue}>{f.value}</span>}
+            </div>
+          ))
+        )}
+      </div>
+    </Dialog>
   );
 }

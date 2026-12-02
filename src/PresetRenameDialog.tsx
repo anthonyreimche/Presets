@@ -3,6 +3,7 @@
 // attribution-preservation term (GPL v3 §7b) — see LICENSE. This notice must
 // be preserved in derived versions.
 
+import { useOpeningFocus } from "./opening-focus";
 import { React, api } from "./rt";
 import { cls } from "./styles";
 
@@ -14,12 +15,13 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Single-field modal for renaming a preset. Mirrors the app's modal pattern. */
+/** Single-field modal for renaming a preset. */
 export function PresetRenameDialog({ initialName, validate, onRename, onCancel }: Props) {
-  const { Button } = api.ui;
+  const { Button, TextInput } = api.ui;
+  const { Dialog } = api.components;
   const [name, setName] = React.useState(initialName);
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  React.useEffect(() => inputRef.current?.select(), []);
+  const fieldId = React.useId();
+  useOpeningFocus(fieldId, true);
 
   const trimmed = name.trim();
   const error = validate?.(trimmed) ?? null;
@@ -29,39 +31,29 @@ export function PresetRenameDialog({ initialName, validate, onRename, onCancel }
   };
 
   return (
-    <div
-      className={cls.backdrop}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
-      <div className={cls.card}>
-        <div className={cls.fields}>
-          <div className={cls.dialogHeading}>Rename preset</div>
-          <input
-            ref={inputRef}
-            type="text"
-            value={name}
-            placeholder="Preset name"
-            aria-label="Preset name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") submit();
-              if (e.key === "Escape") onCancel();
-            }}
-            className={cls.input}
-          />
-          {error && <div className={cls.error}>{error}</div>}
-        </div>
-        <div className={`${cls.actions} ${cls.actionsBar}`}>
+    <Dialog
+      title="Rename preset"
+      onClose={onCancel}
+      onSubmit={submit}
+      footer={
+        <>
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!canSave} onClick={submit}>
             Rename
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <TextInput
+        id={fieldId}
+        value={name}
+        placeholder="Preset name"
+        aria-label="Preset name"
+        onChange={setName}
+      />
+      {error && <div className={cls.error}>{error}</div>}
+    </Dialog>
   );
 }

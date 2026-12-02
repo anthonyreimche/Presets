@@ -13,22 +13,17 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Shown when saving a preset whose name already exists. Modelled on the app's
- *  modal pattern. */
+/** Shown when saving a preset whose name already exists. */
 export function PresetOverwriteDialog({ name, onOverwrite, onSaveAsNew, onCancel }: Props) {
   const { Button } = api.ui;
-  React.useEffect(() => api.ui.onEscape(onCancel), [onCancel]);
+  const { Dialog } = api.components;
 
   return (
-    <div
-      className={cls.backdrop}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
-      <div className={`${cls.card} ${cls.cardPadded}`}>
-        <p className={cls.message}>A preset named &ldquo;{name}&rdquo; already exists.</p>
-        <div className={cls.actions}>
+    <Dialog
+      title="Overwrite preset"
+      onClose={onCancel}
+      footer={
+        <>
           <Button variant="primary" onClick={onOverwrite}>
             Overwrite
           </Button>
@@ -38,8 +33,10 @@ export function PresetOverwriteDialog({ name, onOverwrite, onSaveAsNew, onCancel
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <p className={cls.message}>A preset named &ldquo;{name}&rdquo; already exists.</p>
+    </Dialog>
   );
 }

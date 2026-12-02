@@ -12,7 +12,7 @@ editing as a preset, and apply them to other photos.
   carries and keeps the photo's own process version.
 - **Import / Export:** read and write Safelight's JSON preset files. Other
   apps' presets (Lightroom `.xmp`, `.lrtemplate`) import through an
-  importer extension; when none is installed the panel says so and offers
+  importer extension; when none is installed a notice says so and offers
   the Extensions store.
 - **Right-click a preset** to rename it, move it to a group, update it with
   the current settings, export it or delete it.
@@ -33,8 +33,8 @@ npm run check    # all three, in that order
 ```
 
 Safelight hands the extension its own React through `api.react`, so the
-bundle never includes React. `src/safelight.d.ts` mirrors the part of the
-app's extension API the extension uses.
+bundle never includes React. `src/safelight.d.ts` is a copy of the app's
+extension API types (`extension-types/safelight.d.ts` in Safelight).
 
 ## Licence
 

@@ -7,8 +7,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PresetSaveDialog, type PresetSaveResult } from "../src/PresetSaveDialog";
+import type { ParamBag } from "../src/preset-helpers";
 import { React, initRuntime } from "../src/rt";
-import type { DevelopParams, ParamBag, PresetField } from "../src/safelight";
+import type { DevelopParams, PresetField } from "../src/safelight";
+import { cls } from "../src/styles";
 import { fakeApi, normalizeParams, scalarFields } from "./support/fake-api";
 
 afterEach(cleanup);
@@ -43,7 +45,7 @@ function setup(
   const onCancel = vi.fn<() => void>();
   render(
     <PresetSaveDialog
-      params={normalizeParams({ crop: { x: 0.1 }, ...params })}
+      params={normalizeParams({ crop: { x: 0.1, y: 0, width: 0.9, height: 1 }, ...params })}
       paramBag={paramBag}
       groups={props.groups ?? []}
       initialName={props.initialName}
@@ -53,7 +55,7 @@ function setup(
       onCancel={onCancel}
     />,
   );
-  return { onSave, onCancel };
+  return { rig, onSave, onCancel };
 }
 
 const nameBox = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Preset name" });
@@ -95,10 +97,8 @@ describe("a display transform with settings", () => {
 describe("PresetSaveDialog", () => {
   it("lists and pre-checks only the changed global adjustments", () => {
     setup({ exposure: 0.5 }, {});
-    expect(screen.getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual([
-      "Show all",
-      "exposure0.5",
-    ]);
+    expect(screen.getAllByRole("checkbox").map((c) => c.closest("label")?.textContent)).toEqual(["Show all", "exposure"]);
+    expect(checkbox(/^exposure/).closest(`.${cls.field}`)?.textContent).toBe("exposure0.5");
     expect(checkbox(/^exposure/).checked).toBe(true);
   });
 
@@ -107,9 +107,9 @@ describe("PresetSaveDialog", () => {
     fireEvent.click(checkbox(/^Show all/));
     expect(checkbox(/^contrast/).checked).toBe(false);
     expect(checkbox(/^Crop & geometry/).checked).toBe(false);
-    expect(checkbox(/^Crop & geometry/).closest("label")?.textContent).toBe("Crop & geometry");
+    expect(checkbox(/^Crop & geometry/).closest(`.${cls.field}`)?.textContent).toBe("Crop & geometry");
     expect(checkbox(/^Warp/).checked).toBe(false);
-    expect(checkbox(/^Warp/).closest("label")?.textContent).toBe("Warpper-image");
+    expect(checkbox(/^Warp/).closest(`.${cls.field}`)?.textContent).toBe("Warpper-image");
   });
 
   it("explains an unedited photo and how to save defaults", () => {
@@ -138,9 +138,36 @@ describe("PresetSaveDialog", () => {
     fireEvent.click(checkbox(/^contrast/));
     fireEvent.keyDown(group, { key: "Enter" });
     expect(onSave.mock.calls).toEqual([[{ name: "Bright", group: "Portraits", params: { exposure: 0.5 }, paramBag: {} }]]);
-    expect([...document.querySelectorAll("#preset-groups option")].map((o) => o.getAttribute("value"))).toEqual([
-      "Portraits",
-    ]);
+  });
+
+  it("suggests the existing groups that hold what is typed in the group field", () => {
+    setup({ exposure: 0.5 }, {}, { groups: ["Portraits", "Landscapes", "Night"] });
+    const group = screen.getByRole<HTMLInputElement>("combobox", { name: "Preset group (optional)" });
+    fireEvent.focus(group);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Portraits", "Landscapes", "Night"]);
+    fireEvent.change(group, { target: { value: "ra" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Portraits"]);
+    fireEvent.click(screen.getByRole("option", { name: "Portraits" }));
+    expect(group.value).toBe("Portraits");
+  });
+
+  it("shuts the group suggestions on the first Escape, cancelling only on the next", () => {
+    const { onCancel } = setup({ exposure: 0.5 }, {}, { groups: ["Portraits"] });
+    const group = screen.getByRole("combobox", { name: "Preset group (optional)" });
+    fireEvent.focus(group);
+    screen.getByRole("listbox");
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onCancel).not.toHaveBeenCalled();
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws Show all and the adjustment boxes with the kit's Checkbox", () => {
+    setup({ exposure: 0.5 }, {});
+    expect(screen.getAllByRole("checkbox").map((c) => c.closest("label")?.dataset.kit)).toEqual(["checkbox", "checkbox"]);
+    fireEvent.click(checkbox(/^Show all/));
+    expect(screen.getAllByRole("checkbox").every((c) => c.closest("label")?.dataset.kit === "checkbox")).toBe(true);
   });
 
   it("preloads a preset's name and group for Update, with its own button label", () => {
@@ -155,13 +182,30 @@ describe("PresetSaveDialog", () => {
     expect(document.activeElement).toBe(nameBox());
   });
 
-  it("cancels from the button or a click on the backdrop, not inside the card", () => {
-    const { onCancel } = setup({}, {});
+  it("draws its name and group fields with the kit's TextInput", () => {
+    setup({}, {}, { groups: ["Portraits"] });
+    const group = screen.getByRole<HTMLInputElement>("combobox", { name: "Preset group (optional)" });
+    expect([nameBox().dataset.kit, group.dataset.kit]).toEqual(["text-input", "text-input"]);
+  });
+
+  it("opens in core's Dialog, named by its own heading, with Cancel and Save in the footer", () => {
+    setup({}, {}, { saveLabel: "Update preset" });
+    const dialog = screen.getByRole("dialog", { name: "Update preset" });
+    expect([dialog.dataset.kit, dialog.dataset.width]).toEqual(["dialog", "360"]);
+    const footer = dialog.querySelector("[data-kit='dialog-footer']");
+    expect([...(footer?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual(["Cancel", "Update preset"]);
+  });
+
+  it("cancels on Escape anywhere in the dialogue, from the button, or a press on the backdrop", () => {
+    const { onCancel } = setup({ exposure: 0.5 }, {});
+    fireEvent.keyDown(checkbox(/^exposure/), { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.click(nameBox());
-    expect(onCancel).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    const backdrop = nameBox().closest(".safelight-presets-backdrop");
-    if (backdrop) fireEvent.click(backdrop);
-    expect(onCancel).toHaveBeenCalledTimes(2);
+    const backdrop = document.querySelector("[data-kit='dialog-backdrop']");
+    if (!backdrop) throw new Error("no backdrop");
+    fireEvent.click(backdrop);
+    expect(onCancel).toHaveBeenCalledTimes(3);
   });
 });
