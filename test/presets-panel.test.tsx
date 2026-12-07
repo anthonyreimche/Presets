@@ -47,9 +47,7 @@ const preset = (id: string, name: string, extra: Partial<Preset> = {}): Preset =
 });
 
 function openMenu(name: string) {
-  const row = button(name).parentElement;
-  if (!row) throw new Error(`no row for ${name}`);
-  fireEvent.contextMenu(row, { clientX: 40, clientY: 60 });
+  fireEvent.contextMenu(button(name), { clientX: 40, clientY: 60 });
   return screen.getByRole("menu");
 }
 
@@ -594,6 +592,15 @@ describe("PresetsPanel row menu", () => {
   });
 });
 
+describe("PresetsPanel rows", () => {
+  it("draws each preset as the kit's list row, with its ✕ named Delete preset", () => {
+    mount([preset("p1", "Bright"), preset("p2", "Moody")]);
+    const rows = [...document.querySelectorAll('[data-kit="list-row"]')];
+    expect(rows.map((r) => r.querySelector('[data-part="main"]')?.textContent)).toEqual(["Bright", "Moody"]);
+    expect(rows[0].querySelector('[data-part="remove"]')?.getAttribute("aria-label")).toBe("Delete preset");
+  });
+});
+
 describe("PresetsPanel groups", () => {
   it("lists ungrouped presets first, then each group with its count, collapsing on click", () => {
     mount([
@@ -602,7 +609,7 @@ describe("PresetsPanel groups", () => {
       preset("p3", "C", { group: "Day" }),
       preset("p4", "D", { group: "Night" }),
     ]);
-    const listed = () => [...document.querySelectorAll(`.${cls.apply}, .${cls.groupHeader}`)].map((e) => e.textContent);
+    const listed = () => [...document.querySelectorAll(`[data-part="main"], .${cls.groupHeader}`)].map((e) => e.textContent);
     expect(listed()).toEqual(["B", "▾Night2", "A", "D", "▾Day1", "C"]);
 
     fireEvent.click(button("▾Night2"));
@@ -642,7 +649,7 @@ describe("PresetsPanel groups", () => {
 
   it("shows stored groups that differ only in case as one group, under the first spelling", () => {
     mount([preset("p1", "A", { group: "Looks" }), preset("p2", "B", { group: "LOOKS" })]);
-    const listed = () => [...document.querySelectorAll(`.${cls.apply}, .${cls.groupHeader}`)].map((e) => e.textContent);
+    const listed = () => [...document.querySelectorAll(`[data-part="main"], .${cls.groupHeader}`)].map((e) => e.textContent);
     expect(listed()).toEqual(["▾Looks2", "A", "B"]);
   });
 

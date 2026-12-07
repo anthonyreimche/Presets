@@ -60,7 +60,7 @@ function LivePresetSaveDialog(props: Omit<PresetSaveDialogProps, "params" | "par
 
 export function PresetsPanel() {
   const { Panel, ContextMenu } = api.components;
-  const { Button } = api.ui;
+  const { Button, List, ListRow } = api.ui;
   const { useDevelopStore, useCatalogStore, usePresetsStore } = api.stores;
   const [hovered, setHovered] = React.useState<{ id: string; anchor: HTMLElement } | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -174,37 +174,31 @@ export function PresetsPanel() {
   };
 
   const renderPreset = (preset: Preset) => (
-    <div
-      key={preset.id}
-      className={cls.row}
-      onMouseEnter={(e) => {
-        setHovered({ id: preset.id, anchor: e.currentTarget });
-        setPreviewParams(effective(preset.params), preset.paramBag);
-      }}
-      onMouseLeave={() => {
-        setHovered((h) => (h?.id === preset.id ? null : h));
-        setPreviewParams(null);
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        // Drop the hover preview so the menu isn't shown over a previewed look.
-        setPreviewParams(null);
-        setHovered(null);
-        setMenu({ preset, x: e.clientX, y: e.clientY });
-      }}
-    >
-      <button
+    <React.Fragment key={preset.id}>
+      <ListRow
+        label={preset.name}
         onClick={() => {
           setPreviewParams(null);
           void applyPreset(effective(preset.params), preset.paramBag);
         }}
-        className={cls.apply}
-      >
-        {preset.name}
-      </button>
-      <button onClick={() => void confirmDelete(preset)} className={cls.delete} title="Delete preset">
-        ✕
-      </button>
+        onMouseEnter={(e) => {
+          setHovered({ id: preset.id, anchor: e.currentTarget });
+          setPreviewParams(effective(preset.params), preset.paramBag);
+        }}
+        onMouseLeave={() => {
+          setHovered((h) => (h?.id === preset.id ? null : h));
+          setPreviewParams(null);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          // Drop the hover preview so the menu isn't shown over a previewed look.
+          setPreviewParams(null);
+          setHovered(null);
+          setMenu({ preset, x: e.clientX, y: e.clientY });
+        }}
+        onRemove={() => void confirmDelete(preset)}
+        removeLabel="Delete preset"
+      />
       {hovered?.id === preset.id && (
         <PresetTooltip
           name={preset.name}
@@ -215,7 +209,7 @@ export function PresetsPanel() {
           anchor={hovered.anchor}
         />
       )}
-    </div>
+    </React.Fragment>
   );
 
   return (
@@ -236,7 +230,7 @@ export function PresetsPanel() {
         <p className={cls.empty}>No saved presets</p>
       ) : (
         <div className={cls.sections}>
-          {sections.ungrouped.length > 0 && <div className={cls.rows}>{sections.ungrouped.map(renderPreset)}</div>}
+          {sections.ungrouped.length > 0 && <List>{sections.ungrouped.map(renderPreset)}</List>}
           {sections.named.map(({ group, items }) => {
             const isCollapsed = collapsed.has(group);
             return (
@@ -256,7 +250,7 @@ export function PresetsPanel() {
                   <span className={cls.groupName}>{group}</span>
                   <span className={cls.count}>{items.length}</span>
                 </button>
-                {!isCollapsed && <div className={cls.rows}>{items.map(renderPreset)}</div>}
+                {!isCollapsed && <List>{items.map(renderPreset)}</List>}
               </div>
             );
           })}

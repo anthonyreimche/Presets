@@ -36,8 +36,6 @@ describe("activate", () => {
     expect(rig.stylesheets.map((s) => s.id)).toEqual([STYLESHEET_ID]);
     const css = rig.stylesheets[0].css;
     expect(css).toContain(`:where(.${cls.toolbar}) { margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }`);
-    expect(css).toContain(`:where(.${cls.row}:hover .${cls.delete}) { opacity: 1; }`);
-    expect(css).toContain(`:where(.${cls.delete}:hover) { color: var(--color-danger); }`);
     expect(css).toContain(`:where(.${cls.tooltip}) {`);
   });
 
@@ -87,7 +85,7 @@ describe("activate", () => {
     for (const c of [cls.empty, cls.groupHeader, cls.dialogHeading, cls.error, cls.include, cls.fieldTag]) {
       expect(rule(c)).toContain("font-size: var(--sl-text-xs);");
     }
-    for (const c of [cls.row, cls.fieldEmpty, cls.field, cls.tooltip]) {
+    for (const c of [cls.fieldEmpty, cls.field, cls.tooltip]) {
       expect(rule(c)).toContain("font-size: var(--sl-text-sm);");
     }
     expect(rule(cls.groupHeader)).toContain("text-transform: var(--sl-heading-case); letter-spacing: var(--sl-heading-tracking);");

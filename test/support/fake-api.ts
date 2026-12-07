@@ -436,7 +436,7 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     );
   }
 
-  const ui: Pick<Api["ui"], "tokens" | "Button" | "TextInput" | "Checkbox" | "confirmDialog" | "notify"> = {
+  const ui: Pick<Api["ui"], "tokens" | "Button" | "TextInput" | "Checkbox" | "List" | "ListRow" | "confirmDialog" | "notify"> = {
     tokens: TOKENS,
     // Core's kit Button, standing in with its look as data so a test can
     // tell it from a hand-rolled one.
@@ -451,6 +451,20 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
         ...rest,
       }),
     TextInput: FakeTextInput,
+    List: ({ children, ariaLabel }) => React.createElement("ul", { "data-kit": "list", "aria-label": ariaLabel }, children),
+    // Core's kit ListRow: the main button, then the ✕ named by removeLabel.
+    ListRow: ({ label, onRemove, removeLabel, onMouseEnter, onMouseLeave, ...rest }) =>
+      React.createElement(
+        "li",
+        { "data-kit": "list-row", onMouseEnter, onMouseLeave },
+        React.createElement("button", { type: "button", "data-part": "main", ...rest }, label),
+        onRemove &&
+          React.createElement(
+            "button",
+            { type: "button", "data-part": "remove", "aria-label": removeLabel, title: removeLabel, onClick: onRemove },
+            "✕",
+          ),
+      ),
     // Core's kit Checkbox: the native box inside a label, its text after it.
     Checkbox: ({ checked, onChange, label, ariaLabel, title, disabled }) =>
       React.createElement(

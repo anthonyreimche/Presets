@@ -18,14 +18,10 @@ export const cls = {
   toolbar: `${P}-toolbar`,
   empty: `${P}-empty`,
   sections: `${P}-sections`,
-  rows: `${P}-rows`,
   groupHeader: `${P}-group-header`,
   caret: `${P}-caret`,
   groupName: `${P}-group-name`,
   count: `${P}-count`,
-  row: `${P}-row`,
-  apply: `${P}-apply`,
-  delete: `${P}-delete`,
   message: `${P}-message`,
   fields: `${P}-fields`,
   fieldsDivided: `${P}-fields-divided`,
@@ -58,14 +54,10 @@ export function presetsCss(t: UITokens): string {
 :where(.${cls.toolbar}) { margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 :where(.${cls.empty}) { font-size: ${t.textXs}; color: ${t.textMuted}; }
 :where(.${cls.sections} > :not(:last-child)) { margin-block: 0 0.25rem; }
-:where(.${cls.rows} > :not(:last-child)) { margin-block: 0 0.125rem; }
 :where(.${cls.groupHeader}) { display: flex; width: 100%; align-items: center; gap: 0.25rem; padding: 0.125rem 0.25rem; font-size: ${t.textXs}; text-transform: ${t.headingCase}; letter-spacing: ${t.headingTracking}; color: ${t.textMuted}; }
 :where(.${cls.caret}) { display: inline-block; width: 0.75rem; }
 :where(.${cls.groupName}) { ${TRUNCATE} }
 :where(.${cls.count}) { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.6; }
-:where(.${cls.row}) { position: relative; display: flex; align-items: center; justify-content: space-between; border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: ${t.textSm}; color: ${t.textSecondary}; }
-:where(.${cls.apply}) { min-width: 0; flex: 1; ${TRUNCATE} text-align: left; }
-:where(.${cls.delete}) { margin-left: 0.25rem; color: ${t.textMuted}; opacity: 0; }
 
 :where(.${cls.message}) { font-size: 12px; color: ${t.textPrimary}; }
 :where(.${cls.fields}) { padding: 0.75rem; }
@@ -92,10 +84,6 @@ export function presetsCss(t: UITokens): string {
 
 @media (hover: hover) {
   :where(.${cls.groupHeader}:hover) { color: ${t.textSecondary}; }
-  :where(.${cls.row}:hover) { background-color: ${t.surface2}; }
-  :where(.${cls.apply}:hover) { color: ${t.textPrimary}; }
-  :where(.${cls.delete}:hover) { color: ${t.danger}; }
-  :where(.${cls.row}:hover .${cls.delete}) { opacity: 1; }
   :where(.${cls.field}:hover) { background-color: ${t.surface2}; }
 }
 `;

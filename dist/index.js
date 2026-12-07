@@ -86,14 +86,10 @@ var p = "safelight-presets", m = {
 	toolbar: `${p}-toolbar`,
 	empty: `${p}-empty`,
 	sections: `${p}-sections`,
-	rows: `${p}-rows`,
 	groupHeader: `${p}-group-header`,
 	caret: `${p}-caret`,
 	groupName: `${p}-group-name`,
 	count: `${p}-count`,
-	row: `${p}-row`,
-	apply: `${p}-apply`,
-	delete: `${p}-delete`,
 	message: `${p}-message`,
 	fields: `${p}-fields`,
 	fieldsDivided: `${p}-fields-divided`,
@@ -120,14 +116,10 @@ function g(e) {
 :where(.${m.toolbar}) { margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 :where(.${m.empty}) { font-size: ${e.textXs}; color: ${e.textMuted}; }
 :where(.${m.sections} > :not(:last-child)) { margin-block: 0 0.25rem; }
-:where(.${m.rows} > :not(:last-child)) { margin-block: 0 0.125rem; }
 :where(.${m.groupHeader}) { display: flex; width: 100%; align-items: center; gap: 0.25rem; padding: 0.125rem 0.25rem; font-size: ${e.textXs}; text-transform: ${e.headingCase}; letter-spacing: ${e.headingTracking}; color: ${e.textMuted}; }
 :where(.${m.caret}) { display: inline-block; width: 0.75rem; }
 :where(.${m.groupName}) { ${h} }
 :where(.${m.count}) { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.6; }
-:where(.${m.row}) { position: relative; display: flex; align-items: center; justify-content: space-between; border-radius: 0.25rem; padding: 0.25rem 0.5rem; font-size: ${e.textSm}; color: ${e.textSecondary}; }
-:where(.${m.apply}) { min-width: 0; flex: 1; ${h} text-align: left; }
-:where(.${m.delete}) { margin-left: 0.25rem; color: ${e.textMuted}; opacity: 0; }
 
 :where(.${m.message}) { font-size: 12px; color: ${e.textPrimary}; }
 :where(.${m.fields}) { padding: 0.75rem; }
@@ -154,10 +146,6 @@ function g(e) {
 
 @media (hover: hover) {
   :where(.${m.groupHeader}:hover) { color: ${e.textSecondary}; }
-  :where(.${m.row}:hover) { background-color: ${e.surface2}; }
-  :where(.${m.apply}:hover) { color: ${e.textPrimary}; }
-  :where(.${m.delete}:hover) { color: ${e.danger}; }
-  :where(.${m.row}:hover .${m.delete}) { opacity: 1; }
   :where(.${m.field}:hover) { background-color: ${e.surface2}; }
 }
 `;
@@ -340,47 +328,47 @@ function E(n) {
 	});
 }
 function D() {
-	let { Panel: n, ContextMenu: r } = t.components, { Button: o } = t.ui, { useDevelopStore: s, useCatalogStore: c, usePresetsStore: l } = t.stores, [p, h] = e.useState(null), [g, y] = e.useState(!1), [b, x] = e.useState(null), [w, D] = e.useState(null), [O, k] = e.useState(null), [A, j] = e.useState(null), [M, N] = e.useState(null), [P, ee] = e.useState(/* @__PURE__ */ new Set()), F = e.useRef(null), te = s((e) => e.photoId), ne = c((e) => e.photos.find((e) => e.id === te)?.filename), I = s((e) => e.applyPreset), L = s((e) => e.setPreviewParams), R = l((e) => e.presets), z = l((e) => e.add), B = l((e) => e.update), V = l((e) => e.rename), H = l((e) => e.setGroup), U = l((e) => e.remove), W = t.presets.useImporters();
-	e.useEffect(() => () => L(null), [L]);
-	let G = (e) => t.develop.normalizeParams({
-		...s.getState().params,
+	let { Panel: n, ContextMenu: r } = t.components, { Button: o, List: s, ListRow: c } = t.ui, { useDevelopStore: l, useCatalogStore: p, usePresetsStore: h } = t.stores, [g, y] = e.useState(null), [b, x] = e.useState(!1), [w, D] = e.useState(null), [O, k] = e.useState(null), [A, j] = e.useState(null), [M, N] = e.useState(null), [P, F] = e.useState(null), [I, L] = e.useState(/* @__PURE__ */ new Set()), R = e.useRef(null), ee = l((e) => e.photoId), te = p((e) => e.photos.find((e) => e.id === ee)?.filename), z = l((e) => e.applyPreset), B = l((e) => e.setPreviewParams), V = h((e) => e.presets), H = h((e) => e.add), U = h((e) => e.update), W = h((e) => e.rename), ne = h((e) => e.setGroup), re = h((e) => e.remove), G = t.presets.useImporters();
+	e.useEffect(() => () => B(null), [B]);
+	let K = (e) => t.develop.normalizeParams({
+		...l.getState().params,
 		...a(e)
-	}), re = ne?.replace(/\.[^.]+$/, "") || "preset", K = () => {
-		let { params: e, paramBag: n } = s.getState();
-		t.presets.exportFile(re, e, void 0, n);
-	}, q = e.useMemo(() => d(R), [R]), J = (e) => d(R.filter((t) => t.id !== e)), Y = e.useMemo(() => ({
-		ungrouped: R.filter((e) => !e.group),
+	}), ie = te?.replace(/\.[^.]+$/, "") || "preset", ae = () => {
+		let { params: e, paramBag: n } = l.getState();
+		t.presets.exportFile(ie, e, void 0, n);
+	}, q = e.useMemo(() => d(V), [V]), J = (e) => d(V.filter((t) => t.id !== e)), Y = e.useMemo(() => ({
+		ungrouped: V.filter((e) => !e.group),
 		named: q.map((e) => ({
 			group: e,
-			items: R.filter((t) => t.group?.toLowerCase() === e.toLowerCase())
+			items: V.filter((t) => t.group?.toLowerCase() === e.toLowerCase())
 		}))
-	}), [R, q]), ie = (e) => {
-		L(null), U(e);
+	}), [V, q]), oe = (e) => {
+		B(null), re(e);
 	}, X = async (e) => {
 		await t.ui.confirmDialog({
 			title: "Delete preset",
 			message: `Delete the preset “${e.name}”? This can’t be undone.`,
 			confirmLabel: "Delete",
 			variant: "danger"
-		}) && ie(e.id);
+		}) && oe(e.id);
 	}, Z = (e) => {
-		e.applyOnSave && I(G(e.params), e.paramBag);
+		e.applyOnSave && z(K(e.params), e.paramBag);
 	}, Q = (e) => {
 		let t = {
 			...e,
 			group: u(q, e.group)
-		}, n = R.find((e) => e.name.toLowerCase() === t.name.toLowerCase());
-		n ? N({
+		}, n = V.find((e) => e.name.toLowerCase() === t.name.toLowerCase());
+		n ? F({
 			existing: n,
 			pending: t
-		}) : (z(t.name, t.params, t.group, t.paramBag), Z(t));
-	}, ae = async () => {
-		let e = await t.presets.pickFile(t.presets.pickerAccept(W));
+		}) : (H(t.name, t.params, t.group, t.paramBag), Z(t));
+	}, se = async () => {
+		let e = await t.presets.pickFile(t.presets.pickerAccept(G));
 		if (!e) return;
-		F.current?.close(), F.current = null;
-		let n = await t.presets.importFile(e, W);
+		R.current?.close(), R.current = null;
+		let n = await t.presets.importFile(e, G);
 		if (n.status !== "imported") {
-			F.current = t.ui.notify(T(n, e.name));
+			R.current = t.ui.notify(T(n, e.name));
 			return;
 		}
 		let { preset: r } = n;
@@ -391,41 +379,36 @@ function D() {
 			paramBag: r.paramBag,
 			applyOnSave: !0
 		});
-	}, $ = (n) => /* @__PURE__ */ e.createElement("div", {
-		key: n.id,
-		className: m.row,
+	}, $ = (n) => /* @__PURE__ */ e.createElement(e.Fragment, { key: n.id }, /* @__PURE__ */ e.createElement(c, {
+		label: n.name,
+		onClick: () => {
+			B(null), z(K(n.params), n.paramBag);
+		},
 		onMouseEnter: (e) => {
-			h({
+			y({
 				id: n.id,
 				anchor: e.currentTarget
-			}), L(G(n.params), n.paramBag);
+			}), B(K(n.params), n.paramBag);
 		},
 		onMouseLeave: () => {
-			h((e) => e?.id === n.id ? null : e), L(null);
+			y((e) => e?.id === n.id ? null : e), B(null);
 		},
 		onContextMenu: (e) => {
-			e.preventDefault(), L(null), h(null), j({
+			e.preventDefault(), B(null), y(null), N({
 				preset: n,
 				x: e.clientX,
 				y: e.clientY
 			});
-		}
-	}, /* @__PURE__ */ e.createElement("button", {
-		onClick: () => {
-			L(null), I(G(n.params), n.paramBag);
 		},
-		className: m.apply
-	}, n.name), /* @__PURE__ */ e.createElement("button", {
-		onClick: () => void X(n),
-		className: m.delete,
-		title: "Delete preset"
-	}, "✕"), p?.id === n.id && /* @__PURE__ */ e.createElement(S, {
+		onRemove: () => void X(n),
+		removeLabel: "Delete preset"
+	}), g?.id === n.id && /* @__PURE__ */ e.createElement(S, {
 		name: n.name,
 		diffs: [...t.presets.summarize(n.params), ...t.presets.describeBag(n.paramBag).map((e) => ({
 			label: e,
 			value: "adjusted"
 		}))],
-		anchor: p.anchor
+		anchor: g.anchor
 	}));
 	return /* @__PURE__ */ e.createElement(n, {
 		title: "Presets",
@@ -434,92 +417,92 @@ function D() {
 		variant: "secondary",
 		size: "sm",
 		style: C,
-		onClick: () => y(!0)
+		onClick: () => x(!0)
 	}, "Save preset…"), /* @__PURE__ */ e.createElement(o, {
 		variant: "secondary",
 		size: "sm",
 		style: C,
-		onClick: ae
+		onClick: se
 	}, "Import"), /* @__PURE__ */ e.createElement(o, {
 		variant: "secondary",
 		size: "sm",
 		style: C,
-		onClick: K
-	}, "Export")), R.length === 0 ? /* @__PURE__ */ e.createElement("p", { className: m.empty }, "No saved presets") : /* @__PURE__ */ e.createElement("div", { className: m.sections }, Y.ungrouped.length > 0 && /* @__PURE__ */ e.createElement("div", { className: m.rows }, Y.ungrouped.map($)), Y.named.map(({ group: t, items: n }) => {
-		let r = P.has(t);
+		onClick: ae
+	}, "Export")), V.length === 0 ? /* @__PURE__ */ e.createElement("p", { className: m.empty }, "No saved presets") : /* @__PURE__ */ e.createElement("div", { className: m.sections }, Y.ungrouped.length > 0 && /* @__PURE__ */ e.createElement(s, null, Y.ungrouped.map($)), Y.named.map(({ group: t, items: n }) => {
+		let r = I.has(t);
 		return /* @__PURE__ */ e.createElement("div", { key: t }, /* @__PURE__ */ e.createElement("button", {
-			onClick: () => ee((e) => {
+			onClick: () => L((e) => {
 				let n = new Set(e);
 				return n.has(t) ? n.delete(t) : n.add(t), n;
 			}),
 			className: m.groupHeader
-		}, /* @__PURE__ */ e.createElement("span", { className: m.caret }, r ? "▸" : "▾"), /* @__PURE__ */ e.createElement("span", { className: m.groupName }, t), /* @__PURE__ */ e.createElement("span", { className: m.count }, n.length)), !r && /* @__PURE__ */ e.createElement("div", { className: m.rows }, n.map($)));
-	})), A && /* @__PURE__ */ e.createElement(r, {
-		x: A.x,
-		y: A.y,
+		}, /* @__PURE__ */ e.createElement("span", { className: m.caret }, r ? "▸" : "▾"), /* @__PURE__ */ e.createElement("span", { className: m.groupName }, t), /* @__PURE__ */ e.createElement("span", { className: m.count }, n.length)), !r && /* @__PURE__ */ e.createElement(s, null, n.map($)));
+	})), M && /* @__PURE__ */ e.createElement(r, {
+		x: M.x,
+		y: M.y,
 		items: [
 			{
 				label: "Rename…",
-				onClick: () => D(A.preset)
+				onClick: () => k(M.preset)
 			},
 			{
 				label: "Move to group…",
-				onClick: () => k(A.preset)
+				onClick: () => j(M.preset)
 			},
 			{
 				label: "Update with current settings",
-				onClick: () => x(A.preset)
+				onClick: () => D(M.preset)
 			},
 			{
 				label: "Export…",
-				onClick: () => t.presets.exportFile(A.preset.name, A.preset.params, A.preset.group, A.preset.paramBag)
+				onClick: () => t.presets.exportFile(M.preset.name, M.preset.params, M.preset.group, M.preset.paramBag)
 			},
 			"separator",
 			{
 				label: "Delete",
 				danger: !0,
-				onClick: () => void X(A.preset)
+				onClick: () => void X(M.preset)
 			}
 		],
-		onClose: () => j(null)
-	}), g && /* @__PURE__ */ e.createElement(E, {
+		onClose: () => N(null)
+	}), b && /* @__PURE__ */ e.createElement(E, {
 		groups: q,
 		onSave: (e) => {
-			y(!1), Q(e);
+			x(!1), Q(e);
 		},
-		onCancel: () => y(!1)
-	}), b && /* @__PURE__ */ e.createElement(E, {
-		groups: J(b.id),
-		initialName: b.name,
-		initialGroup: b.group,
+		onCancel: () => x(!1)
+	}), w && /* @__PURE__ */ e.createElement(E, {
+		groups: J(w.id),
+		initialName: w.name,
+		initialGroup: w.group,
 		saveLabel: "Update preset",
 		onSave: (e) => {
-			B(b.id, e.params, u(J(b.id), e.group), e.paramBag), R.some((t) => t.id !== b.id && t.name.toLowerCase() === e.name.toLowerCase()) || V(b.id, e.name), x(null);
-		},
-		onCancel: () => x(null)
-	}), w && /* @__PURE__ */ e.createElement(v, {
-		initialName: w.name,
-		validate: (e) => R.some((t) => t.id !== w.id && t.name.toLowerCase() === e.toLowerCase()) ? "A preset with this name already exists." : null,
-		onRename: (e) => {
-			V(w.id, e), D(null);
+			U(w.id, e.params, u(J(w.id), e.group), e.paramBag), V.some((t) => t.id !== w.id && t.name.toLowerCase() === e.name.toLowerCase()) || W(w.id, e.name), D(null);
 		},
 		onCancel: () => D(null)
-	}), O && /* @__PURE__ */ e.createElement(f, {
-		initialGroup: O.group,
-		groups: J(O.id),
-		onMove: (e) => {
-			H(O.id, u(J(O.id), e)), k(null);
+	}), O && /* @__PURE__ */ e.createElement(v, {
+		initialName: O.name,
+		validate: (e) => V.some((t) => t.id !== O.id && t.name.toLowerCase() === e.toLowerCase()) ? "A preset with this name already exists." : null,
+		onRename: (e) => {
+			W(O.id, e), k(null);
 		},
 		onCancel: () => k(null)
-	}), M && /* @__PURE__ */ e.createElement(_, {
-		name: M.existing.name,
+	}), A && /* @__PURE__ */ e.createElement(f, {
+		initialGroup: A.group,
+		groups: J(A.id),
+		onMove: (e) => {
+			ne(A.id, u(J(A.id), e)), j(null);
+		},
+		onCancel: () => j(null)
+	}), P && /* @__PURE__ */ e.createElement(_, {
+		name: P.existing.name,
 		onOverwrite: () => {
-			B(M.existing.id, M.pending.params, M.pending.group, M.pending.paramBag), Z(M.pending), N(null);
+			U(P.existing.id, P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
 		},
 		onSaveAsNew: () => {
-			z(i(R, M.pending.name), M.pending.params, M.pending.group, M.pending.paramBag), Z(M.pending), N(null);
+			H(i(V, P.pending.name), P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
 		},
-		onCancel: () => N(null)
+		onCancel: () => F(null)
 	}));
 }
 //#endregion
