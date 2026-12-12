@@ -179,14 +179,35 @@ export interface Rig {
   /** The file the next picker returns (null: the person cancels). */
   choose(file: File | null): void;
   installImporter(id: string, extensions: string[], parse: ImporterParse): void;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
 
 export interface RigOptions {
   /** What the Save dialogue lists; defaults to one field per scalar. */
   fields?: (params: DevelopParams, paramBag: ParamBag) => PresetField[];
+  /** The interface's language, and the extension's messages in it. */
+  language?: string;
+  messages?: Record<string, string>;
 }
 
-export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+
+export function fakeApi({ fields = scalarFields, language = "en", messages = {} }: RigOptions = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
+  const i18n: Api["i18n"] = {
+    t,
+    useT: () => t,
+    language: () => language,
+    useLanguage: () => language,
+    onChange: () => () => {},
+  };
   const panels: PanelContribution[] = [];
   const stylesheets: StylesheetContribution[] = [];
   const panelProps: Omit<PanelProps, "children">[] = [];
@@ -544,6 +565,7 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
     develop: developApi,
     presets: presetsApi,
     extensions,
+    i18n,
   } as unknown as SafelightAPI;
 
   return {
@@ -571,5 +593,6 @@ export function fakeApi({ fields = scalarFields }: RigOptions = {}): Rig {
         list: [...s.list, { id, label: id, extensions, parse, extensionId: "test.importer" }],
       }));
     },
+    asked,
   };
 }

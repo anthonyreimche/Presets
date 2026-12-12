@@ -17,26 +17,27 @@ interface Props {
 export function PresetOverwriteDialog({ name, onOverwrite, onSaveAsNew, onCancel }: Props) {
   const { Button } = api.ui;
   const { Dialog } = api.components;
+  const t = api.i18n.useT();
 
   return (
     <Dialog
-      title="Overwrite preset"
+      title={t("Overwrite preset")}
       onClose={onCancel}
       footer={
         <>
           <Button variant="primary" onClick={onOverwrite}>
-            Overwrite
+            {t("Overwrite")}
           </Button>
           <Button variant="secondary" onClick={onSaveAsNew}>
-            Save as new
+            {t("Save as new")}
           </Button>
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </>
       }
     >
-      <p className={cls.message}>A preset named &ldquo;{name}&rdquo; already exists.</p>
+      <p className={cls.message}>{t("A preset named “{name}” already exists.", { name })}</p>
     </Dialog>
   );
 }

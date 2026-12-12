@@ -22,6 +22,10 @@ id (`core.presets`), so layouts saved before then keep it where it was. The
 presets themselves stay in Safelight, as do the file formats and importers,
 so nothing is lost when the extension is disabled.
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the panel, its dialogues and its notices follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Preset and group names show as they were typed.
+
 ## Development
 
 ```bash

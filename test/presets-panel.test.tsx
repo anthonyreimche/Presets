@@ -56,7 +56,7 @@ const menuItem = (label: string) => screen.getByRole("menuitem", { name: label }
 describe("PresetsPanel", () => {
   it("renders inside core's Panel titled Presets, collapsed by default", () => {
     const rig = mount();
-    expect(rig.panelProps.at(-1)).toEqual({ title: "Presets", defaultOpen: false });
+    expect(rig.panelProps.at(-1)).toEqual({ id: "Presets", title: "Presets", defaultOpen: false });
     expect(screen.getByRole("region", { name: "Presets" })).toBeTruthy();
   });
 

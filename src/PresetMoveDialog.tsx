@@ -23,22 +23,23 @@ export function PresetMoveDialog({ initialGroup, groups, onMove, onCancel }: Pro
   const { Dialog } = api.components;
   const [group, setGroup] = React.useState(initialGroup ?? "");
   const fieldId = React.useId();
+  const t = api.i18n.useT();
   useOpeningFocus(fieldId, true);
 
   const submit = () => onMove(group.trim());
 
   return (
     <Dialog
-      title="Move to group"
+      title={t("Move to group")}
       onClose={onCancel}
       onSubmit={submit}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" onClick={submit}>
-            Move
+            {t("Move")}
           </Button>
         </>
       }
@@ -46,8 +47,8 @@ export function PresetMoveDialog({ initialGroup, groups, onMove, onCancel }: Pro
       <TextInput
         id={fieldId}
         value={group}
-        placeholder="Group (leave empty for ungrouped)"
-        aria-label="Preset group"
+        placeholder={t("Group (leave empty for ungrouped)")}
+        aria-label={t("Preset group")}
         suggestions={groupSuggestions(groups, group)}
         onChange={setGroup}
       />

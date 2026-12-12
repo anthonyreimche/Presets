@@ -21,6 +21,7 @@ export function PresetRenameDialog({ initialName, validate, onRename, onCancel }
   const { Dialog } = api.components;
   const [name, setName] = React.useState(initialName);
   const fieldId = React.useId();
+  const t = api.i18n.useT();
   useOpeningFocus(fieldId, true);
 
   const trimmed = name.trim();
@@ -32,16 +33,16 @@ export function PresetRenameDialog({ initialName, validate, onRename, onCancel }
 
   return (
     <Dialog
-      title="Rename preset"
+      title={t("Rename preset")}
       onClose={onCancel}
       onSubmit={submit}
       footer={
         <>
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="primary" disabled={!canSave} onClick={submit}>
-            Rename
+            {t("Rename")}
           </Button>
         </>
       }
@@ -49,8 +50,8 @@ export function PresetRenameDialog({ initialName, validate, onRename, onCancel }
       <TextInput
         id={fieldId}
         value={name}
-        placeholder="Preset name"
-        aria-label="Preset name"
+        placeholder={t("Preset name")}
+        aria-label={t("Preset name")}
         onChange={setName}
       />
       {error && <div className={cls.error}>{error}</div>}

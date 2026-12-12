@@ -26,27 +26,25 @@ interface PendingSave {
   applyOnSave?: boolean;
 }
 
-const browseImporters = { label: "Browse importers", run: () => api.extensions.openStore("preset") };
-
 function importNoticeFor(
   outcome: Exclude<PresetImportOutcome, { status: "imported" }>,
-  fileName: string,
+  file: string,
 ): NoticeOptions {
   switch (outcome.status) {
     case "no-importer":
       return {
         message: outcome.extension
-          ? `No installed extension can import ${outcome.extension} presets.`
-          : `No installed extension can import “${fileName}”.`,
+          ? api.i18n.t("No installed extension can import {extension} presets.", { extension: outcome.extension })
+          : api.i18n.t("No installed extension can import “{file}”.", { file }),
         tone: "warning",
-        action: browseImporters,
+        action: { label: api.i18n.t("Browse importers"), run: () => api.extensions.openStore("preset") },
       };
     case "no-settings":
-      return { message: `Couldn't find any develop settings in “${fileName}”.`, tone: "warning" };
+      return { message: api.i18n.t("Couldn't find any develop settings in “{file}”.", { file }), tone: "warning" };
     case "failed":
-      return { message: `Couldn't read “${fileName}”: ${outcome.reason}`, tone: "error" };
+      return { message: api.i18n.t("Couldn't read “{file}”: {reason}", { file, reason: outcome.reason }), tone: "error" };
     case "unreadable":
-      return { message: `“${fileName}” isn't a Safelight preset this version can read.`, tone: "error" };
+      return { message: api.i18n.t("“{file}” isn't a Safelight preset this version can read.", { file }), tone: "error" };
   }
 }
 
@@ -82,6 +80,7 @@ export function PresetsPanel() {
   const setPresetGroup = usePresetsStore((s) => s.setGroup);
   const removePreset = usePresetsStore((s) => s.remove);
   const importers = api.presets.useImporters();
+  const t = api.i18n.useT();
 
   // Safety net: clear any lingering preview if the panel unmounts mid-hover.
   React.useEffect(() => () => setPreviewParams(null), [setPreviewParams]);
@@ -128,9 +127,9 @@ export function PresetsPanel() {
 
   const confirmDelete = async (preset: Preset) => {
     const ok = await api.ui.confirmDialog({
-      title: "Delete preset",
-      message: `Delete the preset “${preset.name}”? This can’t be undone.`,
-      confirmLabel: "Delete",
+      title: t("Delete preset"),
+      message: t("Delete the preset “{name}”? This can’t be undone.", { name: preset.name }),
+      confirmLabel: t("Delete"),
       variant: "danger",
     });
     if (ok) deletePreset(preset.id);
@@ -197,14 +196,14 @@ export function PresetsPanel() {
           setMenu({ preset, x: e.clientX, y: e.clientY });
         }}
         onRemove={() => void confirmDelete(preset)}
-        removeLabel="Delete preset"
+        removeLabel={t("Delete preset")}
       />
       {hovered?.id === preset.id && (
         <PresetTooltip
           name={preset.name}
           diffs={[
             ...api.presets.summarize(preset.params),
-            ...api.presets.describeBag(preset.paramBag).map((label) => ({ label, value: "adjusted" })),
+            ...api.presets.describeBag(preset.paramBag).map((label) => ({ label, value: t("adjusted") })),
           ]}
           anchor={hovered.anchor}
         />
@@ -213,21 +212,21 @@ export function PresetsPanel() {
   );
 
   return (
-    <Panel title="Presets" defaultOpen={false}>
+    <Panel id="Presets" title={t("Presets")} defaultOpen={false}>
       <div className={cls.toolbar}>
         <Button variant="secondary" size="sm" style={TOOL} onClick={() => setSaving(true)}>
-          Save preset…
+          {t("Save preset…")}
         </Button>
         <Button variant="secondary" size="sm" style={TOOL} onClick={handleImport}>
-          Import
+          {t("Import")}
         </Button>
         <Button variant="secondary" size="sm" style={TOOL} onClick={exportLive}>
-          Export
+          {t("Export")}
         </Button>
       </div>
 
       {presets.length === 0 ? (
-        <p className={cls.empty}>No saved presets</p>
+        <p className={cls.empty}>{t("No saved presets")}</p>
       ) : (
         <div className={cls.sections}>
           {sections.ungrouped.length > 0 && <List>{sections.ungrouped.map(renderPreset)}</List>}
@@ -262,16 +261,16 @@ export function PresetsPanel() {
           x={menu.x}
           y={menu.y}
           items={[
-            { label: "Rename…", onClick: () => setRenaming(menu.preset) },
-            { label: "Move to group…", onClick: () => setMoving(menu.preset) },
-            { label: "Update with current settings", onClick: () => setUpdating(menu.preset) },
+            { label: t("Rename…"), onClick: () => setRenaming(menu.preset) },
+            { label: t("Move to group…"), onClick: () => setMoving(menu.preset) },
+            { label: t("Update with current settings"), onClick: () => setUpdating(menu.preset) },
             {
-              label: "Export…",
+              label: t("Export…"),
               onClick: () =>
                 api.presets.exportFile(menu.preset.name, menu.preset.params, menu.preset.group, menu.preset.paramBag),
             },
             "separator",
-            { label: "Delete", danger: true, onClick: () => void confirmDelete(menu.preset) },
+            { label: t("Delete"), danger: true, onClick: () => void confirmDelete(menu.preset) },
           ]}
           onClose={() => setMenu(null)}
         />
@@ -296,7 +295,7 @@ export function PresetsPanel() {
           groups={groupsBesides(updating.id)}
           initialName={updating.name}
           initialGroup={updating.group}
-          saveLabel="Update preset"
+          saveLabel={t("Update preset")}
           onSave={(result) => {
             updatePreset(
               updating.id,
@@ -321,7 +320,7 @@ export function PresetsPanel() {
           initialName={renaming.name}
           validate={(name) =>
             presets.some((p) => p.id !== renaming.id && p.name.toLowerCase() === name.toLowerCase())
-              ? "A preset with this name already exists."
+              ? t("A preset with this name already exists.")
               : null
           }
           onRename={(name) => {

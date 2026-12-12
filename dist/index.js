@@ -57,25 +57,25 @@ function d(e) {
 //#endregion
 //#region src/PresetMoveDialog.tsx
 function f({ initialGroup: n, groups: i, onMove: a, onCancel: o }) {
-	let { Button: s, TextInput: c } = t.ui, { Dialog: u } = t.components, [d, f] = e.useState(n ?? ""), p = e.useId();
+	let { Button: s, TextInput: c } = t.ui, { Dialog: u } = t.components, [d, f] = e.useState(n ?? ""), p = e.useId(), m = t.i18n.useT();
 	r(p, !0);
-	let m = () => a(d.trim());
+	let h = () => a(d.trim());
 	return /* @__PURE__ */ e.createElement(u, {
-		title: "Move to group",
+		title: m("Move to group"),
 		onClose: o,
-		onSubmit: m,
+		onSubmit: h,
 		footer: /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(s, {
 			variant: "secondary",
 			onClick: o
-		}, "Cancel"), /* @__PURE__ */ e.createElement(s, {
+		}, m("Cancel")), /* @__PURE__ */ e.createElement(s, {
 			variant: "primary",
-			onClick: m
-		}, "Move"))
+			onClick: h
+		}, m("Move")))
 	}, /* @__PURE__ */ e.createElement(c, {
 		id: p,
 		value: d,
-		placeholder: "Group (leave empty for ungrouped)",
-		"aria-label": "Preset group",
+		placeholder: m("Group (leave empty for ungrouped)"),
+		"aria-label": m("Preset group"),
 		suggestions: l(i, d),
 		onChange: f
 	}));
@@ -153,111 +153,111 @@ function g(e) {
 //#endregion
 //#region src/PresetOverwriteDialog.tsx
 function _({ name: n, onOverwrite: r, onSaveAsNew: i, onCancel: a }) {
-	let { Button: o } = t.ui, { Dialog: s } = t.components;
+	let { Button: o } = t.ui, { Dialog: s } = t.components, c = t.i18n.useT();
 	return /* @__PURE__ */ e.createElement(s, {
-		title: "Overwrite preset",
+		title: c("Overwrite preset"),
 		onClose: a,
 		footer: /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(o, {
 			variant: "primary",
 			onClick: r
-		}, "Overwrite"), /* @__PURE__ */ e.createElement(o, {
+		}, c("Overwrite")), /* @__PURE__ */ e.createElement(o, {
 			variant: "secondary",
 			onClick: i
-		}, "Save as new"), /* @__PURE__ */ e.createElement(o, {
+		}, c("Save as new")), /* @__PURE__ */ e.createElement(o, {
 			variant: "secondary",
 			onClick: a
-		}, "Cancel"))
-	}, /* @__PURE__ */ e.createElement("p", { className: m.message }, "A preset named “", n, "” already exists."));
+		}, c("Cancel")))
+	}, /* @__PURE__ */ e.createElement("p", { className: m.message }, c("A preset named “{name}” already exists.", { name: n })));
 }
 //#endregion
 //#region src/PresetRenameDialog.tsx
 function v({ initialName: n, validate: i, onRename: a, onCancel: o }) {
-	let { Button: s, TextInput: c } = t.ui, { Dialog: l } = t.components, [u, d] = e.useState(n), f = e.useId();
+	let { Button: s, TextInput: c } = t.ui, { Dialog: l } = t.components, [u, d] = e.useState(n), f = e.useId(), p = t.i18n.useT();
 	r(f, !0);
-	let p = u.trim(), h = i?.(p) ?? null, g = p.length > 0 && !h, _ = () => {
-		g && a(p);
+	let h = u.trim(), g = i?.(h) ?? null, _ = h.length > 0 && !g, v = () => {
+		_ && a(h);
 	};
 	return /* @__PURE__ */ e.createElement(l, {
-		title: "Rename preset",
+		title: p("Rename preset"),
 		onClose: o,
-		onSubmit: _,
+		onSubmit: v,
 		footer: /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(s, {
 			variant: "secondary",
 			onClick: o
-		}, "Cancel"), /* @__PURE__ */ e.createElement(s, {
+		}, p("Cancel")), /* @__PURE__ */ e.createElement(s, {
 			variant: "primary",
-			disabled: !g,
-			onClick: _
-		}, "Rename"))
+			disabled: !_,
+			onClick: v
+		}, p("Rename")))
 	}, /* @__PURE__ */ e.createElement(c, {
 		id: f,
 		value: u,
-		placeholder: "Preset name",
-		"aria-label": "Preset name",
+		placeholder: p("Preset name"),
+		"aria-label": p("Preset name"),
 		onChange: d
-	}), h && /* @__PURE__ */ e.createElement("div", { className: m.error }, h));
+	}), g && /* @__PURE__ */ e.createElement("div", { className: m.error }, g));
 }
 //#endregion
 //#region src/PresetSaveDialog.tsx
-function y({ params: n, paramBag: i, groups: a, initialName: o, initialGroup: u, saveLabel: d = "Save preset", onSave: f, onCancel: p }) {
-	let { Button: h, Checkbox: g, TextInput: _ } = t.ui, { Dialog: v } = t.components, y = e.useId(), b = e.useId();
+function y({ params: n, paramBag: i, groups: a, initialName: o, initialGroup: u, saveLabel: d, onSave: f, onCancel: p }) {
+	let { Button: h, Checkbox: g, TextInput: _ } = t.ui, { Dialog: v } = t.components, y = e.useId(), b = e.useId(), x = t.i18n.useT(), S = d ?? x("Save preset");
 	r(b);
-	let x = e.useMemo(() => t.presets.fields(n, i), [n, i]), [S, C] = e.useState(o ?? ""), [w, T] = e.useState(u ?? ""), [E, D] = e.useState(!1), [O, k] = e.useState(() => new Set(x.filter((e) => e.scope !== "per-image" && e.changed).map((e) => e.id))), A = E ? x : x.filter((e) => e.scope !== "per-image" && e.changed), j = (e) => k((t) => {
+	let C = e.useMemo(() => t.presets.fields(n, i), [n, i]), [w, T] = e.useState(o ?? ""), [E, D] = e.useState(u ?? ""), [O, k] = e.useState(!1), [A, j] = e.useState(() => new Set(C.filter((e) => e.scope !== "per-image" && e.changed).map((e) => e.id))), M = O ? C : C.filter((e) => e.scope !== "per-image" && e.changed), N = (e) => j((t) => {
 		let n = new Set(t);
 		return n.has(e) ? n.delete(e) : n.add(e), n;
-	}), M = S.trim().length > 0 && O.size > 0, N = () => {
-		M && f({
-			name: S.trim(),
-			group: w.trim(),
-			params: s(n, x, O),
-			paramBag: c(i, x, O)
+	}), P = w.trim().length > 0 && A.size > 0, F = () => {
+		P && f({
+			name: w.trim(),
+			group: E.trim(),
+			params: s(n, C, A),
+			paramBag: c(i, C, A)
 		});
 	};
 	return /* @__PURE__ */ e.createElement(v, {
 		labelledBy: y,
 		onClose: p,
-		onSubmit: N,
+		onSubmit: F,
 		footer: /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(h, {
 			variant: "secondary",
 			onClick: p
-		}, "Cancel"), /* @__PURE__ */ e.createElement(h, {
+		}, x("Cancel")), /* @__PURE__ */ e.createElement(h, {
 			variant: "primary",
-			disabled: !M,
-			onClick: N
-		}, d))
+			disabled: !P,
+			onClick: F
+		}, S))
 	}, /* @__PURE__ */ e.createElement("div", { className: `${m.fields} ${m.fieldsDivided}` }, /* @__PURE__ */ e.createElement("div", {
 		id: y,
 		className: m.dialogHeading
-	}, d), /* @__PURE__ */ e.createElement(_, {
+	}, S), /* @__PURE__ */ e.createElement(_, {
 		id: b,
-		value: S,
-		placeholder: "Preset name",
-		"aria-label": "Preset name",
-		onChange: C
-	}), /* @__PURE__ */ e.createElement(_, {
 		value: w,
-		placeholder: "Group (optional)",
-		"aria-label": "Preset group (optional)",
-		suggestions: l(a, w),
+		placeholder: x("Preset name"),
+		"aria-label": x("Preset name"),
 		onChange: T
-	})), /* @__PURE__ */ e.createElement("div", { className: m.include }, /* @__PURE__ */ e.createElement("span", null, "Include"), /* @__PURE__ */ e.createElement("span", { className: m.showAll }, /* @__PURE__ */ e.createElement(g, {
-		checked: E,
-		onChange: D,
-		label: "Show all"
-	}))), /* @__PURE__ */ e.createElement("div", { className: m.fieldList }, A.length === 0 ? /* @__PURE__ */ e.createElement("div", { className: m.fieldEmpty }, "No adjustments on this photo. Enable “Show all” to save defaults.") : A.map((t) => /* @__PURE__ */ e.createElement("div", {
+	}), /* @__PURE__ */ e.createElement(_, {
+		value: E,
+		placeholder: x("Group (optional)"),
+		"aria-label": x("Preset group (optional)"),
+		suggestions: l(a, E),
+		onChange: D
+	})), /* @__PURE__ */ e.createElement("div", { className: m.include }, /* @__PURE__ */ e.createElement("span", null, x("Include")), /* @__PURE__ */ e.createElement("span", { className: m.showAll }, /* @__PURE__ */ e.createElement(g, {
+		checked: O,
+		onChange: k,
+		label: x("Show all")
+	}))), /* @__PURE__ */ e.createElement("div", { className: m.fieldList }, M.length === 0 ? /* @__PURE__ */ e.createElement("div", { className: m.fieldEmpty }, x("No adjustments on this photo. Enable “Show all” to save defaults.")) : M.map((t) => /* @__PURE__ */ e.createElement("div", {
 		key: t.id,
 		className: m.field
 	}, /* @__PURE__ */ e.createElement("span", { className: m.fieldLabel }, /* @__PURE__ */ e.createElement(g, {
-		checked: O.has(t.id),
-		onChange: () => j(t.id),
+		checked: A.has(t.id),
+		onChange: () => N(t.id),
 		label: t.label
-	})), t.extension && t.scope === "per-image" && /* @__PURE__ */ e.createElement("span", { className: m.fieldTag }, "per-image"), t.value && /* @__PURE__ */ e.createElement("span", { className: m.fieldValue }, t.value)))));
+	})), t.extension && t.scope === "per-image" && /* @__PURE__ */ e.createElement("span", { className: m.fieldTag }, x("per-image")), t.value && /* @__PURE__ */ e.createElement("span", { className: m.fieldValue }, t.value)))));
 }
 //#endregion
 //#region src/PresetTooltip.tsx
 var b = 8, x = 8;
 function S({ name: n, diffs: r, anchor: i }) {
-	let a = e.useRef(null), [o, s] = e.useState(null);
+	let a = e.useRef(null), [o, s] = e.useState(null), c = t.i18n.useT();
 	return e.useLayoutEffect(() => {
 		let e = a.current;
 		if (!e) return;
@@ -284,7 +284,7 @@ function S({ name: n, diffs: r, anchor: i }) {
 			left: o?.left ?? 0,
 			visibility: o ? "visible" : "hidden"
 		}
-	}, /* @__PURE__ */ e.createElement("div", { className: m.tipName }, n), /* @__PURE__ */ e.createElement("div", { className: m.tipRule }), r.length === 0 ? /* @__PURE__ */ e.createElement("div", null, "No adjustments") : /* @__PURE__ */ e.createElement("div", { className: m.tipList }, r.map((t) => /* @__PURE__ */ e.createElement("div", {
+	}, /* @__PURE__ */ e.createElement("div", { className: m.tipName }, n), /* @__PURE__ */ e.createElement("div", { className: m.tipRule }), r.length === 0 ? /* @__PURE__ */ e.createElement("div", null, c("No adjustments")) : /* @__PURE__ */ e.createElement("div", { className: m.tipList }, r.map((t) => /* @__PURE__ */ e.createElement("div", {
 		key: t.label,
 		className: m.tipRow
 	}, /* @__PURE__ */ e.createElement("span", { className: m.tipLabel }, t.label), /* @__PURE__ */ e.createElement("span", { className: m.tipValue }, t.value))))), document.body);
@@ -294,32 +294,35 @@ function S({ name: n, diffs: r, anchor: i }) {
 var C = {
 	flex: "1 1 auto",
 	whiteSpace: "nowrap"
-}, w = {
-	label: "Browse importers",
-	run: () => t.extensions.openStore("preset")
 };
-function T(e, t) {
+function w(e, n) {
 	switch (e.status) {
 		case "no-importer": return {
-			message: e.extension ? `No installed extension can import ${e.extension} presets.` : `No installed extension can import “${t}”.`,
+			message: e.extension ? t.i18n.t("No installed extension can import {extension} presets.", { extension: e.extension }) : t.i18n.t("No installed extension can import “{file}”.", { file: n }),
 			tone: "warning",
-			action: w
+			action: {
+				label: t.i18n.t("Browse importers"),
+				run: () => t.extensions.openStore("preset")
+			}
 		};
 		case "no-settings": return {
-			message: `Couldn't find any develop settings in “${t}”.`,
+			message: t.i18n.t("Couldn't find any develop settings in “{file}”.", { file: n }),
 			tone: "warning"
 		};
 		case "failed": return {
-			message: `Couldn't read “${t}”: ${e.reason}`,
+			message: t.i18n.t("Couldn't read “{file}”: {reason}", {
+				file: n,
+				reason: e.reason
+			}),
 			tone: "error"
 		};
 		case "unreadable": return {
-			message: `“${t}” isn't a Safelight preset this version can read.`,
+			message: t.i18n.t("“{file}” isn't a Safelight preset this version can read.", { file: n }),
 			tone: "error"
 		};
 	}
 }
-function E(n) {
+function T(n) {
 	let r = t.stores.useDevelopStore((e) => e.params), i = t.stores.useDevelopStore((e) => e.paramBag);
 	return /* @__PURE__ */ e.createElement(y, {
 		...n,
@@ -327,48 +330,48 @@ function E(n) {
 		paramBag: i
 	});
 }
-function D() {
-	let { Panel: n, ContextMenu: r } = t.components, { Button: o, List: s, ListRow: c } = t.ui, { useDevelopStore: l, useCatalogStore: p, usePresetsStore: h } = t.stores, [g, y] = e.useState(null), [b, x] = e.useState(!1), [w, D] = e.useState(null), [O, k] = e.useState(null), [A, j] = e.useState(null), [M, N] = e.useState(null), [P, F] = e.useState(null), [I, L] = e.useState(/* @__PURE__ */ new Set()), R = e.useRef(null), ee = l((e) => e.photoId), te = p((e) => e.photos.find((e) => e.id === ee)?.filename), z = l((e) => e.applyPreset), B = l((e) => e.setPreviewParams), V = h((e) => e.presets), H = h((e) => e.add), U = h((e) => e.update), W = h((e) => e.rename), ne = h((e) => e.setGroup), re = h((e) => e.remove), G = t.presets.useImporters();
-	e.useEffect(() => () => B(null), [B]);
+function E() {
+	let { Panel: n, ContextMenu: r } = t.components, { Button: o, List: s, ListRow: c } = t.ui, { useDevelopStore: l, useCatalogStore: p, usePresetsStore: h } = t.stores, [g, y] = e.useState(null), [b, x] = e.useState(!1), [E, D] = e.useState(null), [O, k] = e.useState(null), [A, j] = e.useState(null), [M, N] = e.useState(null), [P, F] = e.useState(null), [ee, te] = e.useState(/* @__PURE__ */ new Set()), I = e.useRef(null), ne = l((e) => e.photoId), L = p((e) => e.photos.find((e) => e.id === ne)?.filename), R = l((e) => e.applyPreset), z = l((e) => e.setPreviewParams), B = h((e) => e.presets), V = h((e) => e.add), H = h((e) => e.update), U = h((e) => e.rename), re = h((e) => e.setGroup), ie = h((e) => e.remove), W = t.presets.useImporters(), G = t.i18n.useT();
+	e.useEffect(() => () => z(null), [z]);
 	let K = (e) => t.develop.normalizeParams({
 		...l.getState().params,
 		...a(e)
-	}), ie = te?.replace(/\.[^.]+$/, "") || "preset", ae = () => {
+	}), ae = L?.replace(/\.[^.]+$/, "") || "preset", oe = () => {
 		let { params: e, paramBag: n } = l.getState();
-		t.presets.exportFile(ie, e, void 0, n);
-	}, q = e.useMemo(() => d(V), [V]), J = (e) => d(V.filter((t) => t.id !== e)), Y = e.useMemo(() => ({
-		ungrouped: V.filter((e) => !e.group),
+		t.presets.exportFile(ae, e, void 0, n);
+	}, q = e.useMemo(() => d(B), [B]), J = (e) => d(B.filter((t) => t.id !== e)), Y = e.useMemo(() => ({
+		ungrouped: B.filter((e) => !e.group),
 		named: q.map((e) => ({
 			group: e,
-			items: V.filter((t) => t.group?.toLowerCase() === e.toLowerCase())
+			items: B.filter((t) => t.group?.toLowerCase() === e.toLowerCase())
 		}))
-	}), [V, q]), oe = (e) => {
-		B(null), re(e);
+	}), [B, q]), se = (e) => {
+		z(null), ie(e);
 	}, X = async (e) => {
 		await t.ui.confirmDialog({
-			title: "Delete preset",
-			message: `Delete the preset “${e.name}”? This can’t be undone.`,
-			confirmLabel: "Delete",
+			title: G("Delete preset"),
+			message: G("Delete the preset “{name}”? This can’t be undone.", { name: e.name }),
+			confirmLabel: G("Delete"),
 			variant: "danger"
-		}) && oe(e.id);
+		}) && se(e.id);
 	}, Z = (e) => {
-		e.applyOnSave && z(K(e.params), e.paramBag);
+		e.applyOnSave && R(K(e.params), e.paramBag);
 	}, Q = (e) => {
 		let t = {
 			...e,
 			group: u(q, e.group)
-		}, n = V.find((e) => e.name.toLowerCase() === t.name.toLowerCase());
+		}, n = B.find((e) => e.name.toLowerCase() === t.name.toLowerCase());
 		n ? F({
 			existing: n,
 			pending: t
-		}) : (H(t.name, t.params, t.group, t.paramBag), Z(t));
-	}, se = async () => {
-		let e = await t.presets.pickFile(t.presets.pickerAccept(G));
+		}) : (V(t.name, t.params, t.group, t.paramBag), Z(t));
+	}, ce = async () => {
+		let e = await t.presets.pickFile(t.presets.pickerAccept(W));
 		if (!e) return;
-		R.current?.close(), R.current = null;
-		let n = await t.presets.importFile(e, G);
+		I.current?.close(), I.current = null;
+		let n = await t.presets.importFile(e, W);
 		if (n.status !== "imported") {
-			R.current = t.ui.notify(T(n, e.name));
+			I.current = t.ui.notify(w(n, e.name));
 			return;
 		}
 		let { preset: r } = n;
@@ -382,56 +385,57 @@ function D() {
 	}, $ = (n) => /* @__PURE__ */ e.createElement(e.Fragment, { key: n.id }, /* @__PURE__ */ e.createElement(c, {
 		label: n.name,
 		onClick: () => {
-			B(null), z(K(n.params), n.paramBag);
+			z(null), R(K(n.params), n.paramBag);
 		},
 		onMouseEnter: (e) => {
 			y({
 				id: n.id,
 				anchor: e.currentTarget
-			}), B(K(n.params), n.paramBag);
+			}), z(K(n.params), n.paramBag);
 		},
 		onMouseLeave: () => {
-			y((e) => e?.id === n.id ? null : e), B(null);
+			y((e) => e?.id === n.id ? null : e), z(null);
 		},
 		onContextMenu: (e) => {
-			e.preventDefault(), B(null), y(null), N({
+			e.preventDefault(), z(null), y(null), N({
 				preset: n,
 				x: e.clientX,
 				y: e.clientY
 			});
 		},
 		onRemove: () => void X(n),
-		removeLabel: "Delete preset"
+		removeLabel: G("Delete preset")
 	}), g?.id === n.id && /* @__PURE__ */ e.createElement(S, {
 		name: n.name,
 		diffs: [...t.presets.summarize(n.params), ...t.presets.describeBag(n.paramBag).map((e) => ({
 			label: e,
-			value: "adjusted"
+			value: G("adjusted")
 		}))],
 		anchor: g.anchor
 	}));
 	return /* @__PURE__ */ e.createElement(n, {
-		title: "Presets",
+		id: "Presets",
+		title: G("Presets"),
 		defaultOpen: !1
 	}, /* @__PURE__ */ e.createElement("div", { className: m.toolbar }, /* @__PURE__ */ e.createElement(o, {
 		variant: "secondary",
 		size: "sm",
 		style: C,
 		onClick: () => x(!0)
-	}, "Save preset…"), /* @__PURE__ */ e.createElement(o, {
+	}, G("Save preset…")), /* @__PURE__ */ e.createElement(o, {
 		variant: "secondary",
 		size: "sm",
 		style: C,
-		onClick: se
-	}, "Import"), /* @__PURE__ */ e.createElement(o, {
+		onClick: ce
+	}, G("Import")), /* @__PURE__ */ e.createElement(o, {
 		variant: "secondary",
 		size: "sm",
 		style: C,
-		onClick: ae
-	}, "Export")), V.length === 0 ? /* @__PURE__ */ e.createElement("p", { className: m.empty }, "No saved presets") : /* @__PURE__ */ e.createElement("div", { className: m.sections }, Y.ungrouped.length > 0 && /* @__PURE__ */ e.createElement(s, null, Y.ungrouped.map($)), Y.named.map(({ group: t, items: n }) => {
-		let r = I.has(t);
+		onClick: oe
+	}, G("Export"))), B.length === 0 ? /* @__PURE__ */ e.createElement("p", { className: m.empty }, G("No saved presets")) : /* @__PURE__ */ e.createElement("div", { className: m.sections }, Y.ungrouped.length > 0 && /* @__PURE__ */ e.createElement(s, null, Y.ungrouped.map($)), Y.named.map(({ group: t, items: n }) => {
+		let r = ee.has(t);
 		return /* @__PURE__ */ e.createElement("div", { key: t }, /* @__PURE__ */ e.createElement("button", {
-			onClick: () => L((e) => {
+			onClick: () => te((e) => {
 				let n = new Set(e);
 				return n.has(t) ? n.delete(t) : n.add(t), n;
 			}),
@@ -442,80 +446,80 @@ function D() {
 		y: M.y,
 		items: [
 			{
-				label: "Rename…",
+				label: G("Rename…"),
 				onClick: () => k(M.preset)
 			},
 			{
-				label: "Move to group…",
+				label: G("Move to group…"),
 				onClick: () => j(M.preset)
 			},
 			{
-				label: "Update with current settings",
+				label: G("Update with current settings"),
 				onClick: () => D(M.preset)
 			},
 			{
-				label: "Export…",
+				label: G("Export…"),
 				onClick: () => t.presets.exportFile(M.preset.name, M.preset.params, M.preset.group, M.preset.paramBag)
 			},
 			"separator",
 			{
-				label: "Delete",
+				label: G("Delete"),
 				danger: !0,
 				onClick: () => void X(M.preset)
 			}
 		],
 		onClose: () => N(null)
-	}), b && /* @__PURE__ */ e.createElement(E, {
+	}), b && /* @__PURE__ */ e.createElement(T, {
 		groups: q,
 		onSave: (e) => {
 			x(!1), Q(e);
 		},
 		onCancel: () => x(!1)
-	}), w && /* @__PURE__ */ e.createElement(E, {
-		groups: J(w.id),
-		initialName: w.name,
-		initialGroup: w.group,
-		saveLabel: "Update preset",
+	}), E && /* @__PURE__ */ e.createElement(T, {
+		groups: J(E.id),
+		initialName: E.name,
+		initialGroup: E.group,
+		saveLabel: G("Update preset"),
 		onSave: (e) => {
-			U(w.id, e.params, u(J(w.id), e.group), e.paramBag), V.some((t) => t.id !== w.id && t.name.toLowerCase() === e.name.toLowerCase()) || W(w.id, e.name), D(null);
+			H(E.id, e.params, u(J(E.id), e.group), e.paramBag), B.some((t) => t.id !== E.id && t.name.toLowerCase() === e.name.toLowerCase()) || U(E.id, e.name), D(null);
 		},
 		onCancel: () => D(null)
 	}), O && /* @__PURE__ */ e.createElement(v, {
 		initialName: O.name,
-		validate: (e) => V.some((t) => t.id !== O.id && t.name.toLowerCase() === e.toLowerCase()) ? "A preset with this name already exists." : null,
+		validate: (e) => B.some((t) => t.id !== O.id && t.name.toLowerCase() === e.toLowerCase()) ? G("A preset with this name already exists.") : null,
 		onRename: (e) => {
-			W(O.id, e), k(null);
+			U(O.id, e), k(null);
 		},
 		onCancel: () => k(null)
 	}), A && /* @__PURE__ */ e.createElement(f, {
 		initialGroup: A.group,
 		groups: J(A.id),
 		onMove: (e) => {
-			ne(A.id, u(J(A.id), e)), j(null);
+			re(A.id, u(J(A.id), e)), j(null);
 		},
 		onCancel: () => j(null)
 	}), P && /* @__PURE__ */ e.createElement(_, {
 		name: P.existing.name,
 		onOverwrite: () => {
-			U(P.existing.id, P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
+			H(P.existing.id, P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
 		},
 		onSaveAsNew: () => {
-			H(i(V, P.pending.name), P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
+			V(i(B, P.pending.name), P.pending.params, P.pending.group, P.pending.paramBag), Z(P.pending), F(null);
 		},
 		onCancel: () => F(null)
 	}));
 }
 //#endregion
 //#region src/index.tsx
-var O = "core.presets", k = "safelight.presets.styles";
-function A(e) {
+var D = "core.presets", O = "safelight.presets.styles";
+function k(e) {
 	n(e), e.registerStylesheet({
-		id: k,
+		id: O,
 		css: g(e.ui.tokens)
 	}), e.registerPanel({
-		id: O,
+		id: D,
 		title: "Presets",
-		component: D,
+		component: E,
 		defaultDock: {
 			module: "develop",
 			direction: "left",
@@ -527,6 +531,6 @@ function A(e) {
 	});
 }
 //#endregion
-export { O as PANEL_ID, k as STYLESHEET_ID, A as activate };
+export { D as PANEL_ID, O as STYLESHEET_ID, k as activate };
 
 //# sourceMappingURL=index.js.map

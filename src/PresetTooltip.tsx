@@ -23,6 +23,7 @@ const MARGIN = 8;
 export function PresetTooltip({ name, diffs, anchor }: Props) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [pos, setPos] = React.useState<{ top: number; left: number } | null>(null);
+  const t = api.i18n.useT();
 
   React.useLayoutEffect(() => {
     const el = ref.current;
@@ -71,7 +72,7 @@ export function PresetTooltip({ name, diffs, anchor }: Props) {
       <div className={cls.tipName}>{name}</div>
       <div className={cls.tipRule} />
       {diffs.length === 0 ? (
-        <div>No adjustments</div>
+        <div>{t("No adjustments")}</div>
       ) : (
         <div className={cls.tipList}>
           {diffs.map((d) => (
